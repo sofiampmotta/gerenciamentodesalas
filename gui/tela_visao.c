@@ -553,8 +553,8 @@ static void ao_mostrar(GtkWidget *w, gpointer dados) {
   ler_filtro(t, &f);
   if (t->renderizado && t->ult_n_salas == g_n_salas &&
       t->ult_n_reservas == g_n_reservas && t->ult_versao == g_versao_dados &&
-      t->ult_dia == f.dia &&
-      strcmp(t->ult_tipo, f.tipo) == 0 && strcmp(t->ult_sala, f.sala) == 0)
+      t->ult_dia == f.dia && strcmp(t->ult_tipo, f.tipo) == 0 &&
+      strcmp(t->ult_sala, f.sala) == 0)
     return;
   recarregar_salas(t);
   atualizar(t);
@@ -778,7 +778,8 @@ static void ao_agenda(GtkButton *b, gpointer dados) {
     g_strlcpy(nome, "agenda-salas.ics", sizeof nome);
 
   GtkFileChooserNative *seletor = gtk_file_chooser_native_new(
-      "Exportar agenda", (t->e && t->e->janela) ? GTK_WINDOW(t->e->janela) : NULL,
+      "Exportar agenda",
+      (t->e && t->e->janela) ? GTK_WINDOW(t->e->janela) : NULL,
       GTK_FILE_CHOOSER_ACTION_SAVE, "Salvar", "Cancelar");
   gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(seletor), nome);
   GtkFileFilter *filtro = gtk_file_filter_new();
@@ -849,7 +850,7 @@ static void ao_confirmar_importacao(GtkDialog *dialog, int resposta,
       }
       if (resumo.pendentes > 0)
         g_string_append_printf(msg, " %lu foram para Pendências.",
-                                (unsigned long)resumo.pendentes);
+                               (unsigned long)resumo.pendentes);
       atualizar_pendencias(imp->t);
 
       interface_mensagem(imp->t->e, msg->str, FALSE);

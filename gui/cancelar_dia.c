@@ -131,8 +131,8 @@ static void preencher_cancelados(CancelarDia *c) {
     const char *motivo = motivos[ordem[k][1]];
     char data[16];
     dados_data_texto(dia, data, sizeof data);
-    char *texto = motivo[0] ? g_strdup_printf("%s  ·  %s", data, motivo)
-                            : g_strdup(data);
+    char *texto =
+        motivo[0] ? g_strdup_printf("%s  ·  %s", data, motivo) : g_strdup(data);
 
     GtkWidget *linha = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     GtkWidget *rotulo = gtk_label_new(texto);
@@ -217,8 +217,9 @@ GtkWidget *cancelar_dia_abrir(Estado *e, int idReserva) {
   dados_hora_texto(r->ini, ini, sizeof ini);
   dados_hora_texto(r->fim, fim, sizeof fim);
   dados_data_texto(r->fimRecorrencia, ate, sizeof ate);
-  char *sobre = g_strdup_printf("Sala %s  ·  toda %s, %s às %s  ·  até %s",
-                                r->sala, nome_dia_semana(r->dia), ini, fim, ate);
+  char *sobre =
+      g_strdup_printf("Sala %s  ·  toda %s, %s às %s  ·  até %s", r->sala,
+                      nome_dia_semana(r->dia), ini, fim, ate);
   gtk_box_append(GTK_BOX(caixa), rotulo(r->atividade, "negrito"));
   gtk_box_append(GTK_BOX(caixa), rotulo(sobre, "subtitulo"));
   g_free(sobre);

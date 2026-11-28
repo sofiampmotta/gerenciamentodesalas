@@ -129,7 +129,8 @@ static void ao_buscar(GtkEditable *campo, gpointer dados) {
       continue;
     }
     const char *chave = g_object_get_data(G_OBJECT(linha), "busca");
-    gboolean casou = !buscando || (chave && g_str_match_string(termo, chave, TRUE));
+    gboolean casou =
+        !buscando || (chave && g_str_match_string(termo, chave, TRUE));
     gtk_widget_set_visible(linha, casou);
     if (casou && buscando)
       achados++;

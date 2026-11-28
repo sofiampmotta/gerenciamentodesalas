@@ -165,8 +165,8 @@ static void test_linha_longa(void) {
 
 static void test_erros(void) {
   CHECK(exportarAgendaICS(NULL, NULL, 0, NULL, 0, NULL, 0) == 0);
-  CHECK(exportarAgendaICS("pasta_que_nao_existe/agenda.ics", NULL, 0, NULL,
-                          0, NULL, 0) == 0);
+  CHECK(exportarAgendaICS("pasta_que_nao_existe/agenda.ics", NULL, 0, NULL, 0,
+                          NULL, 0) == 0);
   /* lista vazia gera um calendario vazio, mas valido */
   CHECK(exportarAgendaICS(ARQ, NULL, 0, NULL, 0, NULL, 0) == 1);
   remove(ARQ);

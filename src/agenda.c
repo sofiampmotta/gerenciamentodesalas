@@ -65,7 +65,8 @@ static const char *nome_da_sala(const Sala salas[], size_t quantidadeSalas,
 
 int exportarAgendaICS(const char *caminho, const Reserva reservas[],
                       size_t quantidade, const Sala salas[],
-                      size_t quantidadeSalas, const Cancelamento cancelamentos[],
+                      size_t quantidadeSalas,
+                      const Cancelamento cancelamentos[],
                       size_t quantidadeCancelamentos) {
   if (caminho == NULL || (reservas == NULL && quantidade > 0))
     return 0;

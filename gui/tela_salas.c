@@ -85,10 +85,9 @@ static void preencher_lista(TelaSalas *t) {
     else
       g_strlcpy(lug, "—", sizeof lug); // capacidade não informada
     g_snprintf(pcs, sizeof pcs, "%d", s->computadores);
-    GtkWidget *caixa =
-        linha_tabela(s->nome, s->local, lug, s->projetor ? "Sim" : "Não",
-                     s->acessivel ? "Sim" : "Não", s->televisao ? "Sim" : "Não",
-                     pcs);
+    GtkWidget *caixa = linha_tabela(
+        s->nome, s->local, lug, s->projetor ? "Sim" : "Não",
+        s->acessivel ? "Sim" : "Não", s->televisao ? "Sim" : "Não", pcs);
     gtk_widget_add_css_class(gtk_widget_get_first_child(caixa), "nome-sala");
     GtkWidget *row = gtk_list_box_row_new();
     gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), caixa);
@@ -286,7 +285,8 @@ static void ao_excluir(GtkButton *b, gpointer dados) {
   SalaVista *s = &g_salas[t->selecionado];
 
   // avisa logo, sem abrir a janela de confirmacao
-  size_t reservas = aplicacao_contar_reservas_da_sala(aplicacao_padrao(), s->id);
+  size_t reservas =
+      aplicacao_contar_reservas_da_sala(aplicacao_padrao(), s->id);
   if (reservas > 0) {
     char *msg = g_strdup_printf("A sala %s tem %lu reserva(s). Exclua ou mude "
                                 "essas reservas de sala antes.",
@@ -342,9 +342,8 @@ GtkWidget *tela_salas_criar(Estado *e) {
   gtk_box_append(GTK_BOX(pagina), topo);
 
   /* tabela */
-  GtkWidget *cab =
-      linha_tabela("Sala", "Local", "Lugares", "Projetor", "Acessível",
-                   "Televisão", "Computadores");
+  GtkWidget *cab = linha_tabela("Sala", "Local", "Lugares", "Projetor",
+                                "Acessível", "Televisão", "Computadores");
   gtk_widget_add_css_class(cab, "cabecalho-tabela");
   gtk_box_append(GTK_BOX(pagina), cab);
 

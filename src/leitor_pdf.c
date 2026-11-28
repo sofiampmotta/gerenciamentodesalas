@@ -524,8 +524,7 @@ static Reserva criar_reserva(const TurmaPDF *turma, int idSala, Dia dia,
   strcat(r.descricao, " - "); // sempre cabe: o espaco ja foi descontado
   strcat(r.descricao, turmaTxt);
 
-  copiar_sem_cortar(r.responsavel, turma->professor,
-                    sizeof(r.responsavel) - 1);
+  copiar_sem_cortar(r.responsavel, turma->professor, sizeof(r.responsavel) - 1);
 
   return r;
 }
@@ -777,8 +776,8 @@ int converter_turmas_reservas(const Aplicacao *app, const TurmaPDF *turmas,
           ultimoFim = fim;
       }
       if (!intervalos_ok) {
-        fprintf(stderr, "Ignorado (horario invalido): %s | %s\n",
-                t->componente, h->dia);
+        fprintf(stderr, "Ignorado (horario invalido): %s | %s\n", t->componente,
+                h->dia);
         if (ignorados)
           (*ignorados)++;
         continue;
@@ -870,9 +869,9 @@ int importarPDF(Aplicacao *app, const char *caminho, Data inicio, Data fim,
     return LEITOR_ERRO;
 
   // os conflitos tambem viram pendencia; cabe uma por reserva lida
-  Pendencia *todas = realloc(pendencias, (quantidadePendencias +
-                                          quantidadeReservas + 1) *
-                                             sizeof *todas);
+  Pendencia *todas =
+      realloc(pendencias,
+              (quantidadePendencias + quantidadeReservas + 1) * sizeof *todas);
   if (todas == NULL) {
     free(pendencias);
     free(reservas);

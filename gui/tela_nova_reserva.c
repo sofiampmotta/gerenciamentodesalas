@@ -515,8 +515,8 @@ static void criar_sugestoes(TelaNova *t) {
 
   g_signal_connect(t->responsavel, "changed",
                    G_CALLBACK(ao_digitar_responsavel), t);
-  g_signal_connect(t->responsavel, "activate",
-                   G_CALLBACK(ao_enter_responsavel), t);
+  g_signal_connect(t->responsavel, "activate", G_CALLBACK(ao_enter_responsavel),
+                   t);
   GtkEventController *foco = gtk_event_controller_focus_new();
   g_signal_connect(foco, "leave", G_CALLBACK(ao_sair_responsavel), t);
   gtk_widget_add_controller(t->responsavel, foco);

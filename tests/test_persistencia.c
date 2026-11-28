@@ -481,15 +481,28 @@ static void test_caminho_padrao_data(void) {
   Sala novaSala = sala(0, "Sala padrao");
   Reserva reservaAntiga = aula(1, 1, SEG, H(8, 0), H(10, 0));
   Reserva semanal = aula(0, 0, TER, H(14, 0), H(16, 0));
-  static const char *const arquivos[] = {
-      "salas.csv", "reservas.csv", "historico.csv", "perfil.txt",
-      "cancelamentos.csv", "pendencias.csv", "tutorial_visto.txt",
-      "salas.csv.bak", "reservas.csv.bak", "cancelamentos.csv.bak",
-      "pendencias.csv.bak", "data/salas.csv", "data/reservas.csv",
-      "data/historico.csv", "data/perfil.txt", "data/cancelamentos.csv",
-      "data/pendencias.csv", "data/tutorial_visto.txt", "data/salas.csv.bak",
-      "data/reservas.csv.bak", "data/cancelamentos.csv.bak",
-      "data/pendencias.csv.bak"};
+  static const char *const arquivos[] = {"salas.csv",
+                                         "reservas.csv",
+                                         "historico.csv",
+                                         "perfil.txt",
+                                         "cancelamentos.csv",
+                                         "pendencias.csv",
+                                         "tutorial_visto.txt",
+                                         "salas.csv.bak",
+                                         "reservas.csv.bak",
+                                         "cancelamentos.csv.bak",
+                                         "pendencias.csv.bak",
+                                         "data/salas.csv",
+                                         "data/reservas.csv",
+                                         "data/historico.csv",
+                                         "data/perfil.txt",
+                                         "data/cancelamentos.csv",
+                                         "data/pendencias.csv",
+                                         "data/tutorial_visto.txt",
+                                         "data/salas.csv.bak",
+                                         "data/reservas.csv.bak",
+                                         "data/cancelamentos.csv.bak",
+                                         "data/pendencias.csv.bak"};
 
   for (size_t i = 0; i < sizeof arquivos / sizeof arquivos[0]; i++)
     limpar(arquivos[i]);
@@ -833,7 +846,8 @@ static void test_excluir(void) {
 
   /* I-04 esta livre: pode excluir */
   CHECK(aplicacao_excluir_sala(&app, i04.id));
-  CHECK(app.quantidadeSalas == 1 && aplicacao_buscar_sala(&app, i04.id) == NULL);
+  CHECK(app.quantidadeSalas == 1 &&
+        aplicacao_buscar_sala(&app, i04.id) == NULL);
 
   /* excluindo a reserva, a I-03 fica livre para excluir */
   CHECK(aplicacao_excluir_reserva(&app, idReserva));
@@ -937,7 +951,8 @@ static void test_cancelar_um_dia(void) {
   Sala i03 = sala(0, "I-03");
   CHECK(aplicacao_salvar_sala(&app, &i03));
   /* toda segunda, 07:30-09:10, de 16/11 a 31/12/2026 */
-  CHECK(aplicacao_salvar_reserva(&app, aula(0, i03.id, SEG, H(7, 30), H(9, 10))));
+  CHECK(
+      aplicacao_salvar_reserva(&app, aula(0, i03.id, SEG, H(7, 30), H(9, 10))));
   int id = app.reservas[0].id;
 
   Data seg30 = {30, 11, 2026}, ter01 = {1, 12, 2026}, seg07 = {7, 12, 2026};
@@ -946,8 +961,8 @@ static void test_cancelar_um_dia(void) {
   CHECK(aplicacao_cancelar_dia(&app, id, seg30, "Feriado"));
   CHECK(aplicacao_dia_cancelado(&app, id, seg30));
   CHECK(!aplicacao_dia_cancelado(&app, id, seg07));
-  CHECK(!aplicacao_cancelar_dia(&app, id, seg30, "")); /* ja cancelado */
-  CHECK(!aplicacao_cancelar_dia(&app, id, ter01, "")); /* nao e segunda */
+  CHECK(!aplicacao_cancelar_dia(&app, id, seg30, ""));  /* ja cancelado */
+  CHECK(!aplicacao_cancelar_dia(&app, id, ter01, ""));  /* nao e segunda */
   CHECK(!aplicacao_cancelar_dia(&app, id, depois, "")); /* depois do fim */
 
   /* prova no dia 30/11 no mesmo horario: agora pode */
@@ -991,7 +1006,8 @@ static void test_cancelar_um_dia(void) {
   FILE *f = fopen("cancelamentos.csv", "w");
   if (f != NULL) {
     fputs("#POLI-SALAS;CANCELAMENTOS;v1\n5;2026-11-30;Feriado\n"
-          "x;2026-11-30;\n5;2026-02-30;\n5;2026-11-30;Repetido\n", f);
+          "x;2026-11-30;\n5;2026-02-30;\n5;2026-11-30;Repetido\n",
+          f);
     fclose(f);
   }
   Cancelamento *lidos = NULL;

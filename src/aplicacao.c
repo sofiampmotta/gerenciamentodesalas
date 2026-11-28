@@ -702,7 +702,8 @@ int aplicacao_editar_reserva(Aplicacao *app, int id, Reserva dadosNovos) {
     acrescentar(detalhe, sizeof detalhe, "antes \"%s\"", antiga.descricao);
   if (antiga.idSala != dadosNovos.idSala) {
     char salaAntiga[20];
-    snprintf(salaAntiga, sizeof salaAntiga, "%s", nome_sala(app, antiga.idSala));
+    snprintf(salaAntiga, sizeof salaAntiga, "%s",
+             nome_sala(app, antiga.idSala));
     acrescentar(detalhe, sizeof detalhe, "sala %s → %s", salaAntiga,
                 nome_sala(app, dadosNovos.idSala));
   }
@@ -800,8 +801,8 @@ int aplicacao_cancelar_dia(Aplicacao *app, int idReserva, Data data,
   novo.data = data;
   snprintf(novo.motivo, sizeof novo.motivo, "%s", motivo != NULL ? motivo : "");
 
-  Cancelamento *maior = realloc(app->cancelamentos,
-                                (app->quantidadeCancelamentos + 1) * sizeof *maior);
+  Cancelamento *maior = realloc(
+      app->cancelamentos, (app->quantidadeCancelamentos + 1) * sizeof *maior);
   if (maior == NULL)
     return 0;
   app->cancelamentos = maior;
@@ -904,9 +905,9 @@ int aplicacao_adicionar_pendencias(Aplicacao *app, Pendencia novas[],
   if (quantidade == 0)
     return 0;
 
-  Pendencia *lista = realloc(app->pendencias,
-                             (app->quantidadePendencias + quantidade) *
-                                 sizeof *lista);
+  Pendencia *lista =
+      realloc(app->pendencias,
+              (app->quantidadePendencias + quantidade) * sizeof *lista);
   if (lista == NULL)
     return -1;
   app->pendencias = lista;
@@ -954,8 +955,10 @@ int aplicacao_resolver_pendencia(Aplicacao *app, int id, int idSala) {
   if (!aplicacao_salvar_reserva(app, nova)) // ja registra no historico
     return 0;
   if (!remover_pendencia(app, i))
-    fprintf(stderr, "Aviso: a reserva foi criada, mas a pendencia %d "
-                    "continua na lista\n", id);
+    fprintf(stderr,
+            "Aviso: a reserva foi criada, mas a pendencia %d "
+            "continua na lista\n",
+            id);
   return 1;
 }
 

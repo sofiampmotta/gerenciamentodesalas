@@ -376,7 +376,8 @@ static void ao_excluir(GtkButton *b, gpointer dados) {
     return;
   const ReservaVista *r = &g_reservas[i];
 
-  char *titulo = g_strdup_printf("Excluir %s na sala %s?", r->atividade, r->sala);
+  char *titulo =
+      g_strdup_printf("Excluir %s na sala %s?", r->atividade, r->sala);
   const char *detalhe =
       r->isRecorrente
           ? "Essa reserva se repete toda semana. Todas as semanas dela serão "

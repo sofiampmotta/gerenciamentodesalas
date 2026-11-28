@@ -9,8 +9,8 @@
  * "Ver o tutorial" na caixinha do nome. */
 
 typedef struct {
-  const char *tela;   // tela que abre junto (NULL = fica onde esta)
-  int menu;           // item do menu que o balao aponta (-1 = nome do usuario)
+  const char *tela; // tela que abre junto (NULL = fica onde esta)
+  int menu;         // item do menu que o balao aponta (-1 = nome do usuario)
   const char *titulo;
   const char *texto;
 } Passo;
@@ -121,8 +121,7 @@ static void mostrar_passo(Tutorial *t) {
     interface_ir_para(t->e, p->tela);
 
   char contador[16];
-  g_snprintf(contador, sizeof contador, "%d DE %d", t->atual + 1,
-             TOTAL_PASSOS);
+  g_snprintf(contador, sizeof contador, "%d DE %d", t->atual + 1, TOTAL_PASSOS);
   gtk_label_set_text(GTK_LABEL(t->contador), contador);
   gtk_label_set_text(GTK_LABEL(t->titulo), p->titulo);
   gtk_label_set_markup(GTK_LABEL(t->texto), p->texto);

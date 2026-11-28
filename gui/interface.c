@@ -1,5 +1,5 @@
-#include "../include/aplicacao.h"
 #include "interface.h"
+#include "../include/aplicacao.h"
 #ifdef _WIN32
 #include <gdk/win32/gdkwin32.h>
 #include <windows.h>
@@ -151,8 +151,8 @@ static void ao_salvar_perfil(GtkWidget *w, gpointer dados) {
   gtk_label_set_text(GTK_LABEL(p->e->rotulo_setor), setor);
   gtk_popover_popdown(GTK_POPOVER(p->popover));
 
-  char *msg = g_strdup_printf("As alterações agora ficam registradas como %s.",
-                              nome);
+  char *msg =
+      g_strdup_printf("As alterações agora ficam registradas como %s.", nome);
   interface_mensagem(p->e, msg, FALSE);
   g_free(msg);
   tutorial_se_primeira_vez(p->e); // pessoa nova tambem ve o tutorial
@@ -170,8 +170,7 @@ static void ao_cancelar_perfil(GtkButton *b, gpointer dados) {
   gtk_popover_popdown(GTK_POPOVER(((Perfil *)dados)->popover));
 }
 
-static GtkWidget *campo_perfil(GtkWidget *caixa, const char *rotulo,
-                               int max) {
+static GtkWidget *campo_perfil(GtkWidget *caixa, const char *rotulo, int max) {
   GtkWidget *l = gtk_label_new(rotulo);
   gtk_label_set_xalign(GTK_LABEL(l), 0);
   gtk_widget_add_css_class(l, "subtitulo");
@@ -196,7 +195,8 @@ static GtkWidget *criar_perfil(Estado *e) {
   GtkWidget *titulo = gtk_label_new("Quem está usando?");
   gtk_widget_add_css_class(titulo, "negrito");
   gtk_label_set_xalign(GTK_LABEL(titulo), 0);
-  GtkWidget *dica = gtk_label_new("Esse nome aparece no histórico de alterações.");
+  GtkWidget *dica =
+      gtk_label_new("Esse nome aparece no histórico de alterações.");
   gtk_widget_add_css_class(dica, "subtitulo");
   gtk_label_set_xalign(GTK_LABEL(dica), 0);
   gtk_label_set_wrap(GTK_LABEL(dica), TRUE);
@@ -420,7 +420,8 @@ static void ativar(GtkApplication *app, gpointer dados) {
   gtk_stack_add_named(GTK_STACK(e->stack), tela_reservas_criar(e), "reservas");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_salas_criar(e), "salas");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_nova_reserva_criar(e), "nova");
-  gtk_stack_add_named(GTK_STACK(e->stack), tela_historico_criar(e), "historico");
+  gtk_stack_add_named(GTK_STACK(e->stack), tela_historico_criar(e),
+                      "historico");
 
   e->barra_status = gtk_label_new("");
   gtk_widget_add_css_class(e->barra_status, "barra-status");

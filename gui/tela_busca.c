@@ -286,12 +286,14 @@ static void buscar(TelaBusca *t) {
     n_cabem++;
     // Recursos: guarda o primeiro motivo de cada sala que ficou de fora
     if (f.proj && !sl->projetor) {
-      g_ptr_array_add(fora_rec, g_strdup_printf("%s não tem projetor", sl->nome));
+      g_ptr_array_add(fora_rec,
+                      g_strdup_printf("%s não tem projetor", sl->nome));
       sem_proj++;
       continue;
     }
     if (f.ace && !sl->acessivel) {
-      g_ptr_array_add(fora_rec, g_strdup_printf("%s não é acessível", sl->nome));
+      g_ptr_array_add(fora_rec,
+                      g_strdup_printf("%s não é acessível", sl->nome));
       sem_ace++;
       continue;
     }

@@ -124,10 +124,11 @@ static void abrir_resolver(Pendencias *p, int id) {
       aula->dataFim.mes, aula->dataFim.ano);
   if (!aula->isRecorrente) {
     g_free(quando);
-    quando = g_strdup_printf("%02d/%02d/%04d, %02d:%02d às %02d:%02d",
-                             aula->data.dia, aula->data.mes, aula->data.ano,
-                             aula->horario.comeco / 60, aula->horario.comeco % 60,
-                             aula->horario.fim / 60, aula->horario.fim % 60);
+    quando =
+        g_strdup_printf("%02d/%02d/%04d, %02d:%02d às %02d:%02d",
+                        aula->data.dia, aula->data.mes, aula->data.ano,
+                        aula->horario.comeco / 60, aula->horario.comeco % 60,
+                        aula->horario.fim / 60, aula->horario.fim % 60);
   }
   gtk_box_append(GTK_BOX(caixa), rotulo(aula->descricao, "negrito"));
   gtk_box_append(GTK_BOX(caixa), rotulo(quando, "subtitulo"));
@@ -210,8 +211,7 @@ static GtkWidget *linha_pendencia(Pendencias *p, const Pendencia *pend) {
                                        ? "pendencia-conflito"
                                        : "pendencia-sala");
   gtk_box_append(GTK_BOX(col_motivo), motivo);
-  char *detalhe = pend->motivo == PEND_CONFLITO
-                      ? g_strdup(pend->detalhe)
+  char *detalhe = pend->motivo == PEND_CONFLITO ? g_strdup(pend->detalhe)
                   : pend->motivo == PEND_SEM_SALA
                       ? g_strdup_printf("No PDF: %s", pend->salaPDF)
                       : g_strdup("O PDF não informa a sala");
@@ -249,8 +249,7 @@ static void preencher(Pendencias *p) {
     if (i > 0)
       gtk_box_append(GTK_BOX(p->lista),
                      gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
-    gtk_box_append(GTK_BOX(p->lista),
-                   linha_pendencia(p, &app->pendencias[i]));
+    gtk_box_append(GTK_BOX(p->lista), linha_pendencia(p, &app->pendencias[i]));
   }
 
   char *texto = n == 0 ? g_strdup("Nenhuma pendência. Tudo do PDF já foi "

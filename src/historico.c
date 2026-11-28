@@ -23,8 +23,8 @@ static void copiar_campo(char *destino, size_t tamanho, const char *origem) {
   destino[i] = '\0';
 }
 
-int historico_registrar(const char *caminho, const char *quem,
-                        const char *acao, const char *detalhe) {
+int historico_registrar(const char *caminho, const char *quem, const char *acao,
+                        const char *detalhe) {
   if (caminho == NULL || acao == NULL)
     return 0;
 
