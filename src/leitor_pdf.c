@@ -329,6 +329,64 @@ static void normalizar_sala(const char *nome, char *saida) {
 
   saida[j] = '\0';
 }
+
+static bool codigo_sala_no_nome(const char *nome, const char *codigo) {
+  char letras[16];
+  char numeros[16];
+  size_t qtd_letras = 0, qtd_numeros = 0;
+  const char *p = codigo;
+
+  while (isalpha((unsigned char)*p) && qtd_letras < sizeof letras - 1)
+    letras[qtd_letras++] = toupper((unsigned char)*p++);
+  letras[qtd_letras] = '\0';
+  while (isdigit((unsigned char)*p) && qtd_numeros < sizeof numeros - 1)
+    numeros[qtd_numeros++] = *p++;
+  numeros[qtd_numeros] = '\0';
+  if (qtd_letras == 0 || *p != '\0')
+    return false;
+
+  for (size_t i = 0; nome[i] != '\0'; i++) {
+    if (i > 0 && isalnum((unsigned char)nome[i - 1]))
+      continue;
+
+    size_t j = 0;
+    while (j < qtd_letras && nome[i + j] != '\0' &&
+           toupper((unsigned char)nome[i + j]) == letras[j])
+      j++;
+    if (j != qtd_letras)
+      continue;
+
+    const char *sufixo = nome + i + qtd_letras;
+    if (qtd_numeros == 0) {
+      if (!isalnum((unsigned char)*sufixo))
+        return true;
+      continue;
+    }
+
+    if (isalpha((unsigned char)*sufixo))
+      continue;
+    while (*sufixo == '-' || isspace((unsigned char)*sufixo))
+      sufixo++;
+
+    const char *inicio_numero = sufixo;
+    while (isdigit((unsigned char)*sufixo))
+      sufixo++;
+    if (sufixo == inicio_numero || isalnum((unsigned char)*sufixo))
+      continue;
+
+    while (*inicio_numero == '0')
+      inicio_numero++;
+    const char *numero_sistema = numeros;
+    while (*numero_sistema == '0')
+      numero_sistema++;
+    size_t tamanho_pdf = (size_t)(sufixo - inicio_numero);
+    if (strlen(numero_sistema) == tamanho_pdf &&
+        strncmp(inicio_numero, numero_sistema, tamanho_pdf) == 0)
+      return true;
+  }
+  return false;
+}
+
 static bool buscar_id_sala(const Aplicacao *app, const char *nome,
                            int *idSala) {
   if (!app || !nome || !idSala)
@@ -348,6 +406,20 @@ static bool buscar_id_sala(const Aplicacao *app, const char *nome,
       if (encontrou)
         return false;
 
+      *idSala = app->salas[i].id;
+      encontrou = true;
+    }
+  }
+  if (encontrou)
+    return true;
+
+  // Alguns relatorios incluem o codigo do laboratorio depois de outro codigo
+  // ou de uma descricao, por exemplo "G03-LIP 7" e "...-LMC".
+  for (size_t i = 0; i < app->quantidadeSalas; i++) {
+    normalizar_sala(app->salas[i].nome, nomeSistema);
+    if (codigo_sala_no_nome(nome, nomeSistema)) {
+      if (encontrou)
+        return false;
       *idSala = app->salas[i].id;
       encontrou = true;
     }

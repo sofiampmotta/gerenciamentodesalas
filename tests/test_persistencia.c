@@ -475,6 +475,42 @@ static void test_servico_aplicacao(void) {
   limpar(ARQ_RES);
 }
 
+static void test_caminho_padrao_data(void) {
+  Aplicacao app;
+  Sala antiga = sala(1, "Sala migrada");
+  Sala novaSala = sala(0, "Sala padrao");
+  Reserva reservaAntiga = aula(1, 1, SEG, H(8, 0), H(10, 0));
+  Reserva semanal = aula(0, 0, TER, H(14, 0), H(16, 0));
+  static const char *const arquivos[] = {
+      "salas.csv", "reservas.csv", "historico.csv", "perfil.txt",
+      "cancelamentos.csv", "pendencias.csv", "tutorial_visto.txt",
+      "salas.csv.bak", "reservas.csv.bak", "cancelamentos.csv.bak",
+      "pendencias.csv.bak", "data/salas.csv", "data/reservas.csv",
+      "data/historico.csv", "data/perfil.txt", "data/cancelamentos.csv",
+      "data/pendencias.csv", "data/tutorial_visto.txt", "data/salas.csv.bak",
+      "data/reservas.csv.bak", "data/cancelamentos.csv.bak",
+      "data/pendencias.csv.bak"};
+
+  for (size_t i = 0; i < sizeof arquivos / sizeof arquivos[0]; i++)
+    limpar(arquivos[i]);
+  CHECK(pers_salvar_salas("salas.csv", &antiga, 1) == PERS_OK);
+  CHECK(pers_salvar_reservas("reservas.csv", &reservaAntiga, 1) == PERS_OK);
+  CHECK(aplicacao_iniciar(&app, NULL, NULL));
+  CHECK(strcmp(app.caminhoSalas, "data/salas.csv") == 0);
+  CHECK(strcmp(app.caminhoReservas, "data/reservas.csv") == 0);
+  CHECK(app.quantidadeSalas == 1 && app.quantidadeReservas == 1);
+  CHECK(strcmp(app.salas[0].nome, "Sala migrada") == 0);
+  CHECK(aplicacao_salvar_sala(&app, &novaSala));
+  semanal.idSala = novaSala.id;
+  CHECK(aplicacao_salvar_reserva(&app, semanal));
+  CHECK(existe("data/salas.csv") && existe("data/reservas.csv"));
+  aplicacao_finalizar(&app);
+  for (size_t i = 0; i < sizeof arquivos / sizeof arquivos[0]; i++)
+    limpar(arquivos[i]);
+  limpar("data/historico.csv");
+  CHECK(REMOVER_PASTA("data") == 0);
+}
+
 /* "A-03", "A03", "a 03" e "A.03" contam como a mesma sala. */
 static void test_nome_de_sala_parecido(void) {
   Aplicacao app;
@@ -1030,6 +1066,7 @@ int main(void) {
   RODAR(test_linhas_invalidas_reservas);
   RODAR(test_recorrencia_v3);
   RODAR(test_servico_aplicacao);
+  RODAR(test_caminho_padrao_data);
   RODAR(test_nome_de_sala_parecido);
   RODAR(test_excluir);
   RODAR(test_historico);

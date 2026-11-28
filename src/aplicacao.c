@@ -4,15 +4,111 @@
 #include "../include/persistencia.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+
+#ifdef _WIN32
+#include <direct.h>
+#endif
 
 static void definirCaminho(char destino[512], const char *caminho,
                            const char *padrao) {
   snprintf(destino, 512, "%s", caminho ? caminho : padrao);
+}
+
+static int preparar_diretorio_dados(void) {
+#ifdef _WIN32
+  int resultado = _mkdir("data");
+#else
+  int resultado = mkdir("data", 0777);
+#endif
+  if (resultado == 0)
+    return 1;
+
+  if (errno == EEXIST) {
+    struct stat info;
+    if (stat("data", &info) == 0 && S_ISDIR(info.st_mode))
+      return 1;
+  }
+
+  fprintf(stderr, "Erro ao preparar o diretorio data: %s\n", strerror(errno));
+  return 0;
+}
+
+static int copiar_arquivo_legado(const char *origem, const char *destino) {
+  FILE *arquivo = fopen(destino, "rb");
+  if (arquivo != NULL) {
+    fclose(arquivo);
+    return 1;
+  }
+  if (errno != ENOENT) {
+    fprintf(stderr, "Erro ao verificar %s: %s\n", destino, strerror(errno));
+    return 0;
+  }
+
+  FILE *legado = fopen(origem, "rb");
+  if (legado == NULL) {
+    if (errno == ENOENT)
+      return 1;
+    fprintf(stderr, "Erro ao abrir %s: %s\n", origem, strerror(errno));
+    return 0;
+  }
+  arquivo = fopen(destino, "wb");
+  if (arquivo == NULL) {
+    fprintf(stderr, "Erro ao criar %s: %s\n", destino, strerror(errno));
+    fclose(legado);
+    return 0;
+  }
+
+  char buffer[4096];
+  int sucesso = 1;
+  size_t lidos;
+  while ((lidos = fread(buffer, 1, sizeof buffer, legado)) > 0) {
+    if (fwrite(buffer, 1, lidos, arquivo) != lidos) {
+      sucesso = 0;
+      break;
+    }
+  }
+  if (ferror(legado))
+    sucesso = 0;
+  if (fclose(legado) != 0)
+    sucesso = 0;
+  if (fclose(arquivo) != 0)
+    sucesso = 0;
+  if (!sucesso) {
+    int erro = errno;
+    remove(destino);
+    fprintf(stderr, "Erro ao migrar %s para %s: %s\n", origem, destino,
+            strerror(erro));
+    return 0;
+  }
+  return 1;
+}
+
+static int migrar_dados_legados(void) {
+  static const char *const arquivos[][2] = {
+      {"salas.csv", "data/salas.csv"},
+      {"reservas.csv", "data/reservas.csv"},
+      {"historico.csv", "data/historico.csv"},
+      {"perfil.txt", "data/perfil.txt"},
+      {"cancelamentos.csv", "data/cancelamentos.csv"},
+      {"pendencias.csv", "data/pendencias.csv"},
+      {"tutorial_visto.txt", "data/tutorial_visto.txt"},
+      {"salas.csv.bak", "data/salas.csv.bak"},
+      {"reservas.csv.bak", "data/reservas.csv.bak"},
+      {"cancelamentos.csv.bak", "data/cancelamentos.csv.bak"},
+      {"pendencias.csv.bak", "data/pendencias.csv.bak"},
+  };
+
+  for (size_t i = 0; i < sizeof arquivos / sizeof arquivos[0]; i++)
+    if (!copiar_arquivo_legado(arquivos[i][0], arquivos[i][1]))
+      return 0;
+  return 1;
 }
 
 // Monta o caminho de outro arquivo na mesma pasta de salas.csv
@@ -203,6 +299,12 @@ int aplicacao_iniciar(Aplicacao *app, const char *caminhoSalas,
   memset(app, 0, sizeof *app);
   definirCaminho(app->caminhoSalas, caminhoSalas, PERS_ARQ_SALAS);
   definirCaminho(app->caminhoReservas, caminhoReservas, PERS_ARQ_RESERVAS);
+  if ((caminhoSalas == NULL || caminhoReservas == NULL) &&
+      !preparar_diretorio_dados())
+    return 0;
+  if (caminhoSalas == NULL && caminhoReservas == NULL &&
+      !migrar_dados_legados())
+    return 0;
   caminho_ao_lado(app->caminhoHistorico, app->caminhoSalas, "historico.csv");
   caminho_ao_lado(app->caminhoPerfil, app->caminhoSalas, "perfil.txt");
   caminho_ao_lado(app->caminhoCancelamentos, app->caminhoSalas,

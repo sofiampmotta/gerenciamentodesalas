@@ -264,6 +264,72 @@ static void test_relatorio_civil(void) {
   limpar();
 }
 
+static const char *RELATORIO_LABORATORIOS =
+    "TURMA VAGAS COMPONENTE CURRICULAR\n"
+    "L7 30 DLAB0001 - LABORATORIO 1\n"
+    "PROFESSOR CH\n"
+    "PROFESSOR TESTE 60\n"
+    "DIA DA SEMANA SALA HORÁRIOS\n"
+    "SEG G03-LIP 7 07:10-08:00\n"
+    "TURMA VAGAS COMPONENTE CURRICULAR\n"
+    "L3 30 DLAB0002 - LABORATORIO 2\n"
+    "PROFESSOR CH\n"
+    "PROFESSOR TESTE 60\n"
+    "DIA DA SEMANA SALA HORÁRIOS\n"
+    "TER H04-LIP3 08:00-08:50\n"
+    "TURMA VAGAS COMPONENTE CURRICULAR\n"
+    "LM 30 DLAB0003 - LABORATORIO 3\n"
+    "PROFESSOR CH\n"
+    "PROFESSOR TESTE 60\n"
+    "DIA DA SEMANA SALA HORÁRIOS\n"
+    "QUA F04-LABORATORIO DE MATERIAIS-LMC 08:50-09:40\n"
+    "TURMA VAGAS COMPONENTE CURRICULAR\n"
+    "LS 30 DLAB0004 - LABORATORIO 4\n"
+    "PROFESSOR CH\n"
+    "PROFESSOR TESTE 60\n"
+    "DIA DA SEMANA SALA HORÁRIOS\n"
+    "QUI G01-LMS 10:30-11:20\n";
+
+static void test_laboratorios_com_codigo_embutido(void) {
+  Aplicacao app;
+  ResumoImportacao res;
+  Data inicio = {16, 11, 2026}, fim = {5, 3, 2027};
+  const char *nomes[] = {"LIP-07", "LIP-03", "LMC", "LMS"};
+  int ids[4] = {0};
+
+  if (!iniciar_com_salas(&app)) {
+    CHECK(0);
+    return;
+  }
+  for (size_t i = 0; i < sizeof nomes / sizeof nomes[0]; i++) {
+    Sala sala = {0};
+    strcpy(sala.nome, nomes[i]);
+    CHECK(aplicacao_salvar_sala(&app, &sala));
+    ids[i] = sala.id;
+  }
+
+  escrever_texto(ARQ_TXT, RELATORIO_LABORATORIOS);
+  CHECK(importarPDF(&app, ARQ_TXT, inicio, fim, &res) == LEITOR_OK);
+  CHECK(res.importadas == 4 && res.semSala == 0);
+
+  for (size_t i = 0; i < app.quantidadeReservas; i++) {
+    const Reserva *r = &app.reservas[i];
+    if (strstr(r->descricao, "- L7") != NULL)
+      CHECK(r->idSala == ids[0]);
+    else if (strstr(r->descricao, "- L3") != NULL)
+      CHECK(r->idSala == ids[1]);
+    else if (strstr(r->descricao, "- LM") != NULL)
+      CHECK(r->idSala == ids[2]);
+    else if (strstr(r->descricao, "- LS") != NULL)
+      CHECK(r->idSala == ids[3]);
+    else
+      CHECK(0);
+  }
+
+  aplicacao_finalizar(&app);
+  limpar();
+}
+
 /* O que nao entra vai para as Pendencias, sem repetir ao importar de novo,
  * e pode ser resolvido (escolhendo a sala) ou descartado. */
 static void test_pendencias(void) {
@@ -333,6 +399,8 @@ int main(void) {
   test_pendencias();
   printf("- test_relatorio_civil\n");
   test_relatorio_civil();
+  printf("- test_laboratorios_com_codigo_embutido\n");
+  test_laboratorios_com_codigo_embutido();
   printf("- test_formato_desconhecido\n");
   test_formato_desconhecido();
   printf("- test_pdf_inexistente\n");
