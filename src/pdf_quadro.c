@@ -29,12 +29,13 @@ static const char *CURTO_DIA[7] = { "Segunda", "Terça", "Quarta", "Quinta", "Se
 #define RODAPE     20.0
 
 /* quadro por dia: tabela compacta */
+#define H_FAIXA      22.0   /* altura do titulo de cada faixa de horario */
+#define GAP_FAIXA     8.0
 #define H_LINHA_DIA  18.0   /* altura de cada aula */
 #define H_CAB_COL    20.0   /* altura do cabecalho das colunas */
 #define X_TURMA       8.0   /* posicoes das colunas (a partir da margem esquerda) */
-#define X_HORA       74.0
-#define X_DISC      176.0
-#define W_PROF      175.0
+#define X_DISC       84.0
+#define W_PROF      200.0
 #define W_SALA       74.0
 
 #define H_CELULA   58.0    /* altura de cada linha do horario do professor */
@@ -232,18 +233,6 @@ typedef struct {
     const ArgsDias *a;
 } PagDia;
 
-/* Lista unica por dia: ordena por turma (quem tem turma primeiro) e, dentro dela, por horario. */
-static int cmp_turma_hora(const void *pa, const void *pb) {
-    const AulaPDF *a = pa, *b = pb;
-    int ta = a->turma[0] != '\0', tb = b->turma[0] != '\0';
-    if (ta != tb) return tb - ta;
-    int c = strcmp(a->turma, b->turma);
-    if (c) return c;
-    if (a->ini != b->ini) return a->ini - b->ini;
-    if (a->fim != b->fim) return a->fim - b->fim;
-    return strcmp(a->disciplina, b->disciplina);
-}
-
 static void abrir_pagina_dia(PagDia *p, int dia, int continuacao) {
     cairo_t *cr = p->cr;
     p->pagina++;
@@ -278,7 +267,6 @@ static void abrir_pagina_dia(PagDia *p, int dia, int continuacao) {
     cairo_set_source_rgb(cr, 1, 1, 1);
     fonte(cr, 9, 1);
     texto(cr, x0 + X_TURMA, yc + 14, "TURMA");
-    texto(cr, x0 + X_HORA, yc + 14, "HORÁRIO");
     texto(cr, x0 + X_DISC, yc + 14, "DISCIPLINA");
     texto(cr, x1 - W_SALA - 4 - W_PROF - 8, yc + 14, "PROFESSOR");
     texto_centro(cr, x1 - W_SALA / 2 - 4, yc + 14, "SALA");
@@ -305,15 +293,8 @@ static void desenhar_aula(PagDia *p, const AulaPDF *a, int zebra) {
     /* turma: em negrito, e a coluna que o aluno procura */
     cinza(cr, 0.05);
     fonte(cr, 10.5, 1);
-    if (a->turma[0]) texto_cortado(cr, x0 + X_TURMA, base, a->turma, X_HORA - X_TURMA - 6);
+    if (a->turma[0]) texto_cortado(cr, x0 + X_TURMA, base, a->turma, X_DISC - X_TURMA - 6);
     else { cinza(cr, 0.6); texto(cr, x0 + X_TURMA, base, "\xE2\x80\x94"); }
-
-    /* horario */
-    char h[32];
-    faixa_texto(a->ini, a->fim, h, sizeof h);
-    cinza(cr, 0.1);
-    fonte(cr, 9.5, 0);
-    texto(cr, x0 + X_HORA, base, h);
 
     /* disciplina */
     double x_prof = x1 - W_SALA - 4 - W_PROF - 8;
@@ -350,6 +331,40 @@ static void desenhar_aula(PagDia *p, const AulaPDF *a, int zebra) {
     p->y += H_LINHA_DIA;
 }
 
+static const char *periodo_do_dia(int ini) {
+    if (ini < 12 * 60) return "Manhã";
+    if (ini < 18 * 60) return "Tarde";
+    return "Noite";
+}
+
+static void desenhar_faixa(PagDia *p, const AulaPDF *a, int qtd, int continuacao) {
+    cairo_t *cr = p->cr;
+    char h[32], d[48];
+    faixa_texto(a->ini, a->fim, h, sizeof h);
+    snprintf(d, sizeof d, "%s  \xC2\xB7  %d %s%s", periodo_do_dia(a->ini), qtd,
+             qtd == 1 ? "aula" : "aulas", continuacao ? "  \xC2\xB7  continuação" : "");
+
+    cinza(cr, 0.84);
+    cairo_rectangle(cr, MARGEM, p->y, DIA_L - 2 * MARGEM, H_FAIXA);
+    cairo_fill(cr);
+
+    /* rotulo "HORARIO" + intervalo */
+    cinza(cr, 0.4);
+    fonte(cr, 8.5, 1);
+    texto(cr, MARGEM + 8, p->y + 15, "HORÁRIO");
+    double x_h = MARGEM + 8 + largura(cr, "HORÁRIO") + 10;
+
+    cinza(cr, 0.05);
+    fonte(cr, 12, 1);
+    texto(cr, x_h, p->y + 15.5, h);
+
+    cinza(cr, 0.35);
+    fonte(cr, 9, 0);
+    texto_direita(cr, DIA_L - MARGEM - 8, p->y + 15, d);
+
+    p->y += H_FAIXA;
+}
+
 static int renderizar_dias(cairo_t *cr, const void *args, int total) {
     const ArgsDias *a = args;
     PagDia p = { cr, 0, total, 0, a };
@@ -363,18 +378,30 @@ static int renderizar_dias(cairo_t *cr, const void *args, int total) {
         for (int i = 0; i < a->n; i++)
             if (a->aulas[i].dia == d) dia[m++] = a->aulas[i];
         if (m == 0) continue;
-        qsort(dia, (size_t) m, sizeof *dia, cmp_turma_hora);
+        /* por horario (faixa) e, dentro de cada faixa, por turma */
+        qsort(dia, (size_t) m, sizeof *dia, cmp_aula);
 
         abrir_pagina_dia(&p, d, 0);
-        int zebra = 0;
-        for (int i = 0; i < m; i++) {
-            if (p.y + H_LINHA_DIA > limite) {
+        int i = 0;
+        while (i < m) {
+            int j = i;
+            while (j < m && dia[j].ini == dia[i].ini && dia[j].fim == dia[i].fim) j++;
+
+            if (p.y + H_FAIXA + H_LINHA_DIA > limite) {
                 fechar_pagina(&p);
                 abrir_pagina_dia(&p, d, 1);
             }
-            /* o sombreado alterna a cada turma nova, para as aulas da mesma turma ficarem juntas */
-            if (i > 0 && strcmp(dia[i].turma, dia[i - 1].turma) != 0) zebra = !zebra;
-            desenhar_aula(&p, &dia[i], zebra);
+            desenhar_faixa(&p, &dia[i], j - i, 0);
+            for (int k = i; k < j; k++) {
+                if (p.y + H_LINHA_DIA > limite) {
+                    fechar_pagina(&p);
+                    abrir_pagina_dia(&p, d, 1);
+                    desenhar_faixa(&p, &dia[i], j - i, 1);
+                }
+                desenhar_aula(&p, &dia[k], (k - i) % 2);
+            }
+            p.y += GAP_FAIXA;
+            i = j;
         }
         fechar_pagina(&p);
     }

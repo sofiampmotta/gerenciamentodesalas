@@ -24,11 +24,11 @@ typedef struct {
 #define PDF_ERRO_ARQUIVO -1   /* nao foi possivel gravar (arquivo aberto em outro programa? pasta sem permissao?) */
 
 /*
- * Quadro por dia da semana (A4 deitado): uma lista unica por dia, sem separar por faixa de horario,
- * ordenada por turma e depois por horario, para cada aluno achar a sua turma. Colunas: Turma, Horario,
- * Disciplina, Professor, Sala. Quando o dia nao cabe numa pagina, continua na seguinte.
+ * Quadro por dia da semana (A4 deitado): uma secao por faixa de horario (07:10 - 08:50, 08:50 - 09:40...),
+ * na ordem do dia, manha/tarde/noite. Dentro de cada faixa as aulas ficam ordenadas por turma, com as
+ * colunas Turma, Disciplina, Professor e Sala. Quando o dia nao cabe numa pagina, continua na seguinte.
  *   periodo    - texto do cabecalho, ex.: "Semestre 2026.2" (pode ser NULL)
- *   gerado_por - nao e mais impresso no PDF; pode passar NULL (o parametro fica por compatibilidade)
+ *   gerado_por - nao e impresso no PDF; pode passar NULL (o parametro fica por compatibilidade)
  *   arquivo    - caminho do PDF, em UTF-8
  */
 int pdf_quadro_por_dia(const AulaPDF *aulas, int n, const char *periodo,
