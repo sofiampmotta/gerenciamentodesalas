@@ -4,9 +4,9 @@
 #include <windows.h>
 #endif
 
-static const char *NOMES[5] = {"inicio", "visao", "busca", "reservas", "salas"};
-static const char *TITULOS[5] = {"Início", "Visão geral", "Buscar salas",
-                                 "Reservas", "Salas"};
+static const char *NOMES[6] = {"inicio", "visao", "busca", "reservas", "salas", "imprimir"};
+static const char *TITULOS[6] = {"Início", "Visão geral", "Buscar salas",
+                                 "Reservas", "Salas", "Imprimir grades"};
 
 static guint g_timer_status = 0;
 
@@ -69,7 +69,7 @@ static GtkWidget *criar_menu(Estado *e) {
   gtk_box_append(GTK_BOX(menu), tag_sistema);
 
   GtkWidget *primeiro = NULL;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
     GtkWidget *b = gtk_toggle_button_new_with_label(TITULOS[i]);
     gtk_widget_add_css_class(b, "menu");
     gtk_widget_set_hexpand(b, TRUE);
@@ -179,6 +179,7 @@ static void ativar(GtkApplication *app, gpointer dados) {
   gtk_stack_add_named(GTK_STACK(e->stack), tela_inicio_criar(e), "inicio");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_visao_criar(e), "visao");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_busca_criar(e), "busca");
+  gtk_stack_add_named(GTK_STACK(e->stack), tela_imprimir_criar(e), "imprimir");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_reservas_criar(e), "reservas");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_salas_criar(e), "salas");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_nova_reserva_criar(e), "nova");
