@@ -9,26 +9,31 @@
 #define FAIXA_INI 420
 #define FAIXA_TOT 900
 
-typedef struct {
+typedef struct
+{
   Estado *e;
-  GtkWidget *data, *h_ini, *h_fim, *pessoas, *c_proj, *c_ace;
+  GtkWidget *data, *h_ini, *h_fim;
   GtkWidget *resultados, *rolagem_resultados;
 } TelaBusca;
 
-typedef struct {
-  int dia, ini, fim, pessoas, proj, ace;
+typedef struct
+{
+  int dia, ini, fim;
 } Filtros;
-typedef struct {
+typedef struct
+{
   TelaBusca *t;
   char sala[64];
   int dia, ini, fim;
 } Pedido;
-typedef struct {
+typedef struct
+{
   char sala[64];
   int dia, ini, fim;
 } Faixa;
 
-static void estilo_busca(void) {
+static void estilo_busca(void)
+{
   static gboolean carregado = FALSE;
   if (carregado)
     return;
@@ -53,23 +58,27 @@ static void estilo_busca(void) {
   g_object_unref(css);
 }
 
-static GtkWidget *rotulo(const char *txt) {
+static GtkWidget *rotulo(const char *txt)
+{
   GtkWidget *l = gtk_label_new(txt);
   gtk_widget_add_css_class(l, "subtitulo");
   gtk_label_set_xalign(GTK_LABEL(l), 0);
   return l;
 }
 
-static GtkWidget *spin(int min, int max, int valor) {
+static GtkWidget *spin(int min, int max, int valor)
+{
   GtkWidget *s = gtk_spin_button_new_with_range(min, max, 1);
   gtk_spin_button_set_value(GTK_SPIN_BUTTON(s), valor);
   return s;
 }
 
-static GtkWidget *lista_horarios(int selecionado) {
+static GtkWidget *lista_horarios(int selecionado)
+{
   static char textos[NUM_HORARIOS][8];
   const char *ptrs[NUM_HORARIOS + 1];
-  for (int i = 0; i < NUM_HORARIOS; i++) {
+  for (int i = 0; i < NUM_HORARIOS; i++)
+  {
     dados_hora_texto(PRIMEIRA_HORA + PASSO * i, textos[i], sizeof textos[i]);
     ptrs[i] = textos[i];
   }
@@ -80,25 +89,25 @@ static GtkWidget *lista_horarios(int selecionado) {
   return d;
 }
 
-static void limpar_caixa(GtkWidget *caixa) {
+static void limpar_caixa(GtkWidget *caixa)
+{
   GtkWidget *f;
   while ((f = gtk_widget_get_first_child(caixa)) != NULL)
     gtk_box_remove(GTK_BOX(caixa), f);
 }
 
-static void ler_filtros(TelaBusca *t, Filtros *f) {
+static void ler_filtros(TelaBusca *t, Filtros *f)
+{
   f->dia = seletor_data_get(t->data);
   guint i = gtk_drop_down_get_selected(GTK_DROP_DOWN(t->h_ini));
   guint j = gtk_drop_down_get_selected(GTK_DROP_DOWN(t->h_fim));
   f->ini = PRIMEIRA_HORA + PASSO * (int)(i >= NUM_HORARIOS ? 0 : i);
   f->fim = PRIMEIRA_HORA + PASSO * (int)(j >= NUM_HORARIOS ? 0 : j);
-  f->pessoas = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(t->pessoas));
-  f->proj = gtk_check_button_get_active(GTK_CHECK_BUTTON(t->c_proj));
-  f->ace = gtk_check_button_get_active(GTK_CHECK_BUTTON(t->c_ace));
 }
 
 /* ---- faixa do dia de cada sala ---- */
-static double px(int min, int w) {
+static double px(int min, int w)
+{
   double x = (min - FAIXA_INI) * (double)w / FAIXA_TOT;
   if (x < 0)
     x = 0;
@@ -108,7 +117,8 @@ static double px(int min, int w) {
 }
 
 static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
-                           gpointer dados) {
+                           gpointer dados)
+{
   const Faixa *f = (const Faixa *)dados;
   int barra = h - 16;
 
@@ -116,7 +126,8 @@ static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
   cairo_rectangle(cr, 0, 0, w, barra);
   cairo_fill(cr);
 
-  for (int i = 0; i < g_n_reservas; i++) {
+  for (int i = 0; i < g_n_reservas; i++)
+  {
     const ReservaVista *o = &g_reservas[i];
     if (!dados_reserva_ocorre_em(o, f->dia) || strcmp(o->sala, f->sala) != 0)
       continue;
@@ -133,7 +144,8 @@ static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
                          CAIRO_FONT_WEIGHT_BOLD);
   cairo_set_font_size(cr, 13);
   int marcas[4] = {8, 12, 16, 20};
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 4; i++)
+  {
     char txt[8];
     g_snprintf(txt, sizeof txt, "%dh", marcas[i]);
     cairo_move_to(cr, px(marcas[i] * 60, w), h - 3);
@@ -141,7 +153,8 @@ static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
   }
 }
 
-static GtkWidget *criar_faixa(const char *sala, int dia, int ini, int fim) {
+static GtkWidget *criar_faixa(const char *sala, int dia, int ini, int fim)
+{
   Faixa *f = g_new0(Faixa, 1);
   g_strlcpy(f->sala, sala, sizeof f->sala);
   f->dia = dia;
@@ -155,16 +168,40 @@ static GtkWidget *criar_faixa(const char *sala, int dia, int ini, int fim) {
                                  g_free);
   return a;
 }
+static void buscar(TelaBusca *t);
 
-/* ---- botão Reservar: abre o formulário já preenchido ---- */
-static void ao_reservar(GtkButton *b, gpointer dados) {
+static gboolean ao_fechar_modal_reserva(GtkWindow *win, gpointer dados)
+{
+  TelaBusca *t = (TelaBusca *)dados;
+  buscar(t); /* atualiza as faixas de horário após salvar/fechar */
+  return FALSE;
+}
+
+/* ---- botão Reservar: abre uma janelinha modal já preenchida ---- */
+static void ao_reservar(GtkButton *b, gpointer dados)
+{
   Pedido *p = (Pedido *)dados;
+  TelaBusca *t = p->t;
+
+  GtkWidget *janela_modal = gtk_window_new();
+  gtk_window_set_title(GTK_WINDOW(janela_modal), "Nova reserva");
+  gtk_window_set_transient_for(GTK_WINDOW(janela_modal),
+                               GTK_WINDOW(t->e->janela));
+  gtk_window_set_modal(GTK_WINDOW(janela_modal), TRUE);
+  gtk_window_set_default_size(GTK_WINDOW(janela_modal), 880, 560);
+
+  GtkWidget *conteudo = tela_nova_reserva_criar(t->e);
+  gtk_window_set_child(GTK_WINDOW(janela_modal), conteudo);
+
   nova_reserva_preencher(p->sala, p->dia, p->ini, p->fim);
-  interface_ir_para(p->t->e, "nova");
+  g_signal_connect(janela_modal, "close-request",
+                   G_CALLBACK(ao_fechar_modal_reserva), t);
+  gtk_window_present(GTK_WINDOW(janela_modal));
 }
 
 static GtkWidget *cartao_sala(TelaBusca *t, const SalaVista *sl,
-                              const Filtros *f) {
+                              const Filtros *f)
+{
   GtkWidget *cartao = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 18);
   gtk_widget_add_css_class(cartao, "cartao-sala");
 
@@ -175,19 +212,7 @@ static GtkWidget *cartao_sala(TelaBusca *t, const SalaVista *sl,
   gtk_widget_add_css_class(nome, "nome-sala-busca");
   gtk_label_set_xalign(GTK_LABEL(nome), 0);
 
-  GString *det = g_string_new(NULL);
-  g_string_append_printf(det, "%d lugares", sl->lugares);
-  if (sl->projetor)
-    g_string_append(det, "  ·  Projetor");
-  if (sl->acessivel)
-    g_string_append(det, "  ·  Acessível");
-  GtkWidget *detalhes = gtk_label_new(det->str);
-  g_string_free(det, TRUE);
-  gtk_widget_add_css_class(detalhes, "subtitulo");
-  gtk_label_set_xalign(GTK_LABEL(detalhes), 0);
-
-  gtk_box_append(GTK_BOX(info), nome);
-  gtk_box_append(GTK_BOX(info), detalhes);
+    gtk_box_append(GTK_BOX(info), nome);
   gtk_box_append(GTK_BOX(info), criar_faixa(sl->nome, f->dia, f->ini, f->fim));
   gtk_box_append(GTK_BOX(cartao), info);
 
@@ -207,9 +232,11 @@ static GtkWidget *cartao_sala(TelaBusca *t, const SalaVista *sl,
 }
 
 /* "B04, C01 e Auditório" */
-static char *juntar(GPtrArray *v) {
+static char *juntar(GPtrArray *v)
+{
   GString *s = g_string_new("");
-  for (guint i = 0; i < v->len; i++) {
+  for (guint i = 0; i < v->len; i++)
+  {
     if (i > 0)
       g_string_append(s, i == v->len - 1 ? " e " : ", ");
     g_string_append(s, (const char *)g_ptr_array_index(v, i));
@@ -217,7 +244,8 @@ static char *juntar(GPtrArray *v) {
   return g_string_free(s, FALSE);
 }
 
-static void estatistica(GtkWidget *linha, int n, const char *legenda) {
+static void estatistica(GtkWidget *linha, int n, const char *legenda)
+{
   GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   char buf[16];
   g_snprintf(buf, sizeof buf, "%d", n);
@@ -232,7 +260,8 @@ static void estatistica(GtkWidget *linha, int n, const char *legenda) {
   gtk_box_append(GTK_BOX(linha), c);
 }
 
-static void aviso(TelaBusca *t, const char *msg) {
+static void aviso(TelaBusca *t, const char *msg)
+{
   GtkWidget *l = gtk_label_new(msg);
   gtk_widget_add_css_class(l, "aviso-busca");
   gtk_label_set_xalign(GTK_LABEL(l), 0);
@@ -240,7 +269,8 @@ static void aviso(TelaBusca *t, const char *msg) {
   interface_mensagem(t->e, msg, TRUE);
 }
 
-static void buscar(TelaBusca *t) {
+static void buscar(TelaBusca *t)
+{
   Filtros f;
   ler_filtros(t, &f);
   limpar_caixa(t->resultados);
@@ -248,49 +278,33 @@ static void buscar(TelaBusca *t) {
                                GTK_SCROLLED_WINDOW(t->rolagem_resultados)),
                            0);
 
-  if (!dados_data_valida(f.dia)) {
+  if (!dados_data_valida(f.dia))
+  {
     aviso(t, "Essa data não existe no calendário.");
     return;
   }
-  if (f.fim <= f.ini) {
+  if (f.fim <= f.ini)
+  {
     aviso(t, "O horário final precisa ser depois do inicial.");
     return;
   }
-
-  int n_cabem = 0, n_rec = 0, na = 0;
+  int na = 0;
   int *achadas = g_new(int, g_n_salas);
   GPtrArray *ocupadas = g_ptr_array_new(); /* nomes (não são nossos) */
-  GPtrArray *fora_cap = g_ptr_array_new_with_free_func(g_free);
-  GPtrArray *fora_rec = g_ptr_array_new_with_free_func(g_free);
 
-  for (int s = 0; s < g_n_salas; s++) {
+  for (int s = 0; s < g_n_salas; s++)
+  {
     const SalaVista *sl = &g_salas[s];
-    if (f.pessoas > sl->lugares) {
-      g_ptr_array_add(fora_cap, g_strdup_printf("%s tem %d lugares", sl->nome,
-                                                sl->lugares));
-      continue;
-    }
-    n_cabem++;
-    if ((f.proj && !sl->projetor) || (f.ace && !sl->acessivel)) {
-      if (f.proj && !sl->projetor)
-        g_ptr_array_add(fora_rec,
-                        g_strdup_printf("%s não tem projetor", sl->nome));
-      else
-        g_ptr_array_add(fora_rec,
-                        g_strdup_printf("%s não é acessível", sl->nome));
-      continue;
-    }
-    n_rec++;
     int conflito = dados_conflito(sl->nome, f.dia, f.ini, f.fim, 0);
-    if (conflito < 0) {
+    if (conflito < 0)
+    {
       aviso(t, "Não foi possível consultar os conflitos das reservas.");
       g_ptr_array_free(ocupadas, TRUE);
-      g_ptr_array_free(fora_cap, TRUE);
-      g_ptr_array_free(fora_rec, TRUE);
       g_free(achadas);
       return;
     }
-    if (conflito) {
+    if (conflito)
+    {
       g_ptr_array_add(ocupadas, (gpointer)sl->nome);
       continue;
     }
@@ -314,23 +328,13 @@ static void buscar(TelaBusca *t) {
   /* estatísticas */
   GtkWidget *linha = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
   gtk_box_set_homogeneous(GTK_BOX(linha), TRUE);
-  char leg[64];
-  if (f.pessoas == 1)
-    g_strlcpy(leg, "cabe 1 pessoa", sizeof leg);
-  else
-    g_snprintf(leg, sizeof leg, "cabem %d pessoas", f.pessoas);
-  const char *leg_rec = (f.proj && f.ace) ? "têm projetor e acessibilidade"
-                        : f.proj          ? "têm projetor"
-                        : f.ace           ? "são acessíveis"
-                                          : "atendem aos recursos";
   estatistica(linha, g_n_salas, "salas");
-  estatistica(linha, n_cabem, leg);
-  estatistica(linha, n_rec, leg_rec);
   estatistica(linha, na, "estão livres");
   gtk_box_append(GTK_BOX(t->resultados), linha);
 
   /* salas encontradas */
-  if (na == 0) {
+  if (na == 0)
+  {
     GtkWidget *l = gtk_label_new("Nenhuma sala livre com esses requisitos.");
     gtk_widget_add_css_class(l, "subtitulo");
     gtk_label_set_xalign(GTK_LABEL(l), 0);
@@ -340,51 +344,38 @@ static void buscar(TelaBusca *t) {
     gtk_box_append(GTK_BOX(t->resultados),
                    cartao_sala(t, &g_salas[achadas[k]], &f));
 
-  /* motivo de cada sala que ficou de fora */
-  GPtrArray *fora = g_ptr_array_new();
-  for (guint i = 0; i < fora_cap->len; i++)
-    g_ptr_array_add(fora, g_ptr_array_index(fora_cap, i));
-  for (guint i = 0; i < fora_rec->len; i++)
-    g_ptr_array_add(fora, g_ptr_array_index(fora_rec, i));
-
-  GString *rodape = g_string_new(NULL);
-  if (ocupadas->len > 0) {
+  /* salas ocupadas nesse horário */
+  if (ocupadas->len > 0)
+  {
     char *s = juntar(ocupadas);
-    g_string_append_printf(rodape, "Ocupadas nesse horário: %s. ", s);
-    g_free(s);
-  }
-  if (fora->len > 0) {
-    char *s = juntar(fora);
-    g_string_append_printf(rodape, "Fora do pedido: %s.", s);
-    g_free(s);
-  }
-  if (rodape->len > 0) {
-    GtkWidget *l = gtk_label_new(rodape->str);
+    char *txt = g_strdup_printf("Ocupadas nesse horário: %s.", s);
+    GtkWidget *l = gtk_label_new(txt);
     gtk_widget_add_css_class(l, "nota-busca");
     gtk_label_set_xalign(GTK_LABEL(l), 0);
     gtk_label_set_wrap(GTK_LABEL(l), TRUE);
     gtk_label_set_max_width_chars(GTK_LABEL(l), 100);
     gtk_widget_set_margin_top(l, 6);
     gtk_box_append(GTK_BOX(t->resultados), l);
+    g_free(txt);
+    g_free(s);
   }
-  g_string_free(rodape, TRUE);
-  g_ptr_array_free(fora, TRUE);
-  g_ptr_array_free(fora_cap, TRUE);
-  g_ptr_array_free(fora_rec, TRUE);
+
   g_ptr_array_free(ocupadas, TRUE);
   g_free(achadas);
 }
-
-static void ao_buscar(GtkButton *b, gpointer dados) {
+static void ao_buscar(GtkButton *b, gpointer dados)
+{
   buscar((TelaBusca *)dados);
 }
 static void ao_data(gpointer dados) { buscar((TelaBusca *)dados); }
 
-static void ao_mostrar(GtkWidget *w, gpointer dados) {
+static void ao_mostrar(GtkWidget *w, gpointer dados)
+{
   buscar((TelaBusca *)dados);
 }
 
-GtkWidget *tela_busca_criar(Estado *e) {
+GtkWidget *tela_busca_criar(Estado *e)
+{
   TelaBusca *t = g_new0(TelaBusca, 1);
   t->e = e;
   estilo_busca();
@@ -399,7 +390,7 @@ GtkWidget *tela_busca_criar(Estado *e) {
   GtkWidget *topo = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
   GtkWidget *textos = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
   gtk_widget_set_hexpand(textos, TRUE);
-  GtkWidget *titulo = gtk_label_new("Buscar salas");
+  GtkWidget *titulo = gtk_label_new("Reservar uma sala");
   gtk_widget_add_css_class(titulo, "titulo");
   gtk_label_set_xalign(GTK_LABEL(titulo), 0);
   GtkWidget *sub =
@@ -415,17 +406,6 @@ GtkWidget *tela_busca_criar(Estado *e) {
   t->data = seletor_data_criar(dados_data_hoje(), ao_data, t);
   t->h_ini = lista_horarios((14 * 60 - PRIMEIRA_HORA) / PASSO);
   t->h_fim = lista_horarios((16 * 60 - PRIMEIRA_HORA) / PASSO);
-  t->pessoas = spin(1, 1000, 30);
-  t->c_proj = gtk_check_button_new_with_label("Projetor");
-  t->c_ace = gtk_check_button_new_with_label(
-      "Acessibilidade (rampa, térreo ou elevador)");
-  gtk_check_button_set_active(GTK_CHECK_BUTTON(t->c_proj), TRUE);
-
-  GtkWidget *data = t->data;
-
-  GtkWidget *recursos = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 24);
-  gtk_box_append(GTK_BOX(recursos), t->c_proj);
-  gtk_box_append(GTK_BOX(recursos), t->c_ace);
 
   GtkWidget *b_buscar = gtk_button_new_with_label("Buscar");
   gtk_widget_add_css_class(b_buscar, "primario");
@@ -439,16 +419,11 @@ GtkWidget *tela_busca_criar(Estado *e) {
   gtk_grid_attach(GTK_GRID(grade), rotulo("Dia"), 0, 0, 1, 1);
   gtk_grid_attach(GTK_GRID(grade), rotulo("Das"), 1, 0, 1, 1);
   gtk_grid_attach(GTK_GRID(grade), rotulo("Às"), 2, 0, 1, 1);
-  gtk_grid_attach(GTK_GRID(grade), rotulo("Pessoas"), 3, 0, 1, 1);
-  gtk_grid_attach(GTK_GRID(grade), data, 0, 1, 1, 1);
+  gtk_grid_attach(GTK_GRID(grade), t->data, 0, 1, 1, 1);
   gtk_grid_attach(GTK_GRID(grade), t->h_ini, 1, 1, 1, 1);
   gtk_grid_attach(GTK_GRID(grade), t->h_fim, 2, 1, 1, 1);
-  gtk_grid_attach(GTK_GRID(grade), t->pessoas, 3, 1, 1, 1);
-  gtk_grid_attach(GTK_GRID(grade), rotulo("Recursos"), 0, 2, 3, 1);
-  gtk_grid_attach(GTK_GRID(grade), recursos, 0, 3, 3, 1);
-  gtk_grid_attach(GTK_GRID(grade), b_buscar, 3, 3, 1, 1);
+  gtk_grid_attach(GTK_GRID(grade), b_buscar, 3, 1, 1, 1);
   gtk_box_append(GTK_BOX(pagina), grade);
-
   /* resultados */
   t->resultados = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
   t->rolagem_resultados = gtk_scrolled_window_new();
