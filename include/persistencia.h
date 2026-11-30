@@ -12,9 +12,9 @@
 #include <stddef.h>
 #include "salas.h"
 
-// Nomes padrao dos arquivos (na pasta onde o programa e executado)
-#define PERS_ARQ_SALAS    "salas.csv"
-#define PERS_ARQ_RESERVAS "reservas.csv"
+// Nomes padrao dos arquivos persistentes
+#define PERS_ARQ_SALAS    "data/salas.csv"
+#define PERS_ARQ_RESERVAS "data/reservas.csv"
 
 // Tamanho maximo do caminho de um arquivo
 #define PERS_CAMINHO_MAX 512
