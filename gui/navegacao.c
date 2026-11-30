@@ -1,7 +1,7 @@
 #include "interface.h"
 #include <string.h>
 
-static const char *NOMES[4] = {"visao", "busca", "reservas", "imprimir"};
+static const char *NOMES[4] = {"visao", "busca", "reservas", "historico"};
 
 void interface_ir_para(Estado *e, const char *tela)
 {
@@ -9,10 +9,8 @@ void interface_ir_para(Estado *e, const char *tela)
     return;
 
   int idx = 2; /* telas fora do menu (ex.: "nova") destacam Reservas */
-  for (int i = 0; i < 5; i++)
-  {
-    if (strcmp(NOMES[i], tela) == 0)
-    {
+  for (int i = 0; i < 4; i++) {
+    if (strcmp(NOMES[i], tela) == 0) {
       idx = i;
       break;
     }

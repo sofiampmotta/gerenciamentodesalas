@@ -62,4 +62,28 @@ typedef struct reserva{
   Data dataFim;
 } Reserva;
 
+// Um dia em que uma reserva recorrente nao acontece (feriado, falta do
+// professor, prova em outra sala...). As outras semanas continuam normais.
+typedef struct cancelamento{
+  int idReserva;
+  Data data;
+  char motivo[60];
+} Cancelamento;
+
+// Aula do PDF que nao entrou no sistema e espera alguem resolver.
+typedef enum {
+  PEND_CONFLITO,   // a sala ja tinha outra aula nesse horario
+  PEND_SEM_SALA,   // a sala do PDF nao esta cadastrada
+  PEND_SALA_VAZIA, // o proprio PDF nao informa a sala
+  QTD_MOTIVOS_PENDENCIA
+} MotivoPendencia;
+
+typedef struct pendencia{
+  int id;
+  MotivoPendencia motivo;
+  Reserva reserva;  // a aula como veio do PDF (idSala 0 se nao tem sala)
+  char salaPDF[64]; // nome da sala escrito no PDF
+  char detalhe[100]; // ex.: "I-03 ja tem CALCULO 1 - TC"
+} Pendencia;
+
 #endif

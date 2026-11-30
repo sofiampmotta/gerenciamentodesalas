@@ -7,14 +7,14 @@
 //   - pers_carregar_* uma vez, quando o programa abre;
 //   - pers_salvar_*   depois de cada alteracao (incluir, editar, excluir).
 //
-// Formato dos arquivos: ver docs/PERSISTENCIA.md.
+// Formato dos arquivos: ver a Wiki do repositorio (pagina Persistencia).
 
 #include <stddef.h>
 #include "salas.h"
 
-// Nomes padrao dos arquivos (na pasta onde o programa e executado)
-#define PERS_ARQ_SALAS    "salas.csv"
-#define PERS_ARQ_RESERVAS "reservas.csv"
+// Nomes padrao dos arquivos (na pasta data, relativa a pasta de execucao)
+#define PERS_ARQ_SALAS    "data/salas.csv"
+#define PERS_ARQ_RESERVAS "data/reservas.csv"
 
 // Tamanho maximo do caminho de um arquivo
 #define PERS_CAMINHO_MAX 512
@@ -66,6 +66,26 @@ PersStatus pers_salvar_reservas(const char *caminho, const Reserva *reservas, si
 
 PersStatus pers_carregar_reservas(const char *caminho, Reserva **reservas, size_t *n,
                                   PersRelatorio *rel);
+
+// ---- Dias cancelados ----
+// Uma linha por dia cancelado: id_reserva;data;motivo
+// Nao pode repetir a mesma reserva no mesmo dia.
+
+PersStatus pers_salvar_cancelamentos(const char *caminho, const Cancelamento *v,
+                                     size_t n);
+
+PersStatus pers_carregar_cancelamentos(const char *caminho, Cancelamento **v,
+                                       size_t *n, PersRelatorio *rel);
+
+// ---- Pendencias da importacao ----
+// id;motivo;sala_pdf;detalhe;id_sala;atividade;recorrente;data;data_fim;
+// dia;inicio;fim;descricao;responsavel
+
+PersStatus pers_salvar_pendencias(const char *caminho, const Pendencia *v,
+                                  size_t n);
+
+PersStatus pers_carregar_pendencias(const char *caminho, Pendencia **v,
+                                    size_t *n, PersRelatorio *rel);
 
 // ---- Outras ----
 
