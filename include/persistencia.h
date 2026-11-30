@@ -67,6 +67,12 @@ PersStatus pers_salvar_reservas(const char *caminho, const Reserva *reservas, si
 PersStatus pers_carregar_reservas(const char *caminho, Reserva **reservas, size_t *n,
                                   PersRelatorio *rel);
 
+// Pendências de importação: registros podem aguardar uma sala livre ou válida.
+PersStatus pers_salvar_pendencias(const char *caminho, const Pendencia *v,
+                                  size_t n);
+PersStatus pers_carregar_pendencias(const char *caminho, Pendencia **v,
+                                    size_t *n, PersRelatorio *rel);
+
 // ---- Outras ----
 
 // Libera o vetor devolvido pelas funcoes pers_carregar_*. Aceita NULL.

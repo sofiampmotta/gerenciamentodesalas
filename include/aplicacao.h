@@ -9,8 +9,11 @@ typedef struct {
     size_t quantidadeSalas;
     Reserva *reservas;
     size_t quantidadeReservas;
+    Pendencia *pendencias;
+    size_t quantidadePendencias;
     char caminhoSalas[512];
     char caminhoReservas[512];
+    char caminhoPendencias[512];
 } Aplicacao;
 
 int aplicacao_iniciar(Aplicacao *app,
@@ -34,6 +37,12 @@ int aplicacao_excluir_reserva(Aplicacao *app, int id);
 int aplicacao_buscar_conflito_reserva(const Aplicacao *app,
                                       const Reserva *proposta, int ignorarId,
                                       Reserva *conflitante);
+
+int aplicacao_adicionar_pendencias(Aplicacao *app, Pendencia novas[],
+                                   size_t quantidade);
+/* 1 = resolvida, 0 = nao foi possivel, -1 = reserva salva, pendencia mantida. */
+int aplicacao_resolver_pendencia(Aplicacao *app, int id, int idSala);
+int aplicacao_descartar_pendencia(Aplicacao *app, int id);
 
 Sala *aplicacao_buscar_sala(Aplicacao *app, int id);
 Reserva *aplicacao_buscar_reserva(Aplicacao *app, int id);

@@ -44,6 +44,12 @@ Para reservas é igual, com `pers_carregar_reservas`, `pers_salvar_reservas` e
 `PERS_ARQ_RESERVAS`. O vetor devolvido é alocado com `malloc`: quem recebe pode
 ficar com ele (e usar `realloc` para crescer) ou copiar para outra estrutura.
 
+As aulas importadas de PDF que não puderam ser reservadas ficam em
+`data/pendencias.csv`. Elas incluem o motivo (conflito, sala não cadastrada ou
+sala ausente no relatório), os dados da aula e detalhes para resolução. A tela
+**Pendências** permite escolher uma sala livre para resolver cada aula ou
+descartá-la; as pendências continuam guardadas ao reiniciar o programa.
+
 ## Formato CSV
 
 - Dá para abrir e conferir em planilhas e editores de texto.
@@ -105,6 +111,12 @@ id;id_sala;atividade;recorrente;data_inicio;fim_recorrencia;dia;inicio;fim;descr
 | `inicio_hora`, `fim_hora` | `HH:MM` (no código: minutos 0–1439); fim depois do início |
 | `descricao` | obrigatória, até 49 bytes |
 | `responsavel` | obrigatório, até 79 bytes |
+
+### `pendencias.csv`
+
+As pendências usam o cabeçalho `#POLI-SALAS;PENDENCIAS;v1` e gravam o motivo,
+a sala indicada no PDF, o detalhe do conflito e os campos da reserva candidata.
+O `id_sala` pode ser `0` enquanto a pendência ainda não tiver uma sala válida.
 
 ## Situações tratadas
 

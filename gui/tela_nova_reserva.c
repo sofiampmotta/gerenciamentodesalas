@@ -9,12 +9,11 @@
 #define FAIXA_TOT 900 /* 07:00 .. 22:00 */
 
 static const char *TIPOS[] = {"Monitoria", "Extensão", "Evento",
-                              "Aula", "Outro", NULL};
+                              "Aula",      "Outro",    NULL};
 static const char *REPETICOES[] = {"Só nesta data",
                                    "Toda semana até o fim do ano", NULL};
 
-typedef struct
-{
+typedef struct {
   Estado *e;
   GtkWidget *atividade, *tipo, *responsavel, *sala;
   GtkWidget *data, *h_ini, *h_fim, *repeticao;
@@ -30,8 +29,7 @@ typedef struct
 
 static TelaNova *g_nova = NULL;
 
-static void estilo_nova(void)
-{
+static void estilo_nova(void) {
   static gboolean carregado = FALSE;
   if (carregado)
     return;
@@ -57,20 +55,17 @@ static void estilo_nova(void)
   g_object_unref(css);
 }
 
-static GtkWidget *rotulo(const char *txt)
-{
+static GtkWidget *rotulo(const char *txt) {
   GtkWidget *l = gtk_label_new(txt);
   gtk_widget_add_css_class(l, "subtitulo");
   gtk_label_set_xalign(GTK_LABEL(l), 0);
   return l;
 }
 
-static GtkWidget *lista_horarios(int selecionado)
-{
+static GtkWidget *lista_horarios(int selecionado) {
   static char textos[NUM_HORARIOS][8];
   const char *ptrs[NUM_HORARIOS + 1];
-  for (int i = 0; i < NUM_HORARIOS; i++)
-  {
+  for (int i = 0; i < NUM_HORARIOS; i++) {
     dados_hora_texto(PRIMEIRA_HORA + PASSO * i, textos[i], sizeof textos[i]);
     ptrs[i] = textos[i];
   }
@@ -81,14 +76,12 @@ static GtkWidget *lista_horarios(int selecionado)
   return d;
 }
 
-static guint indice_horario(GtkWidget *d)
-{
+static guint indice_horario(GtkWidget *d) {
   guint i = gtk_drop_down_get_selected(GTK_DROP_DOWN(d));
   return i >= NUM_HORARIOS ? 0 : i;
 }
 
-static void ler_formulario(TelaNova *t, ReservaVista *r)
-{
+static void ler_formulario(TelaNova *t, ReservaVista *r) {
   memset(r, 0, sizeof *r);
   g_strlcpy(r->atividade, gtk_editable_get_text(GTK_EDITABLE(t->atividade)),
             sizeof r->atividade);
@@ -113,8 +106,7 @@ static void ler_formulario(TelaNova *t, ReservaVista *r)
       gtk_drop_down_get_selected(GTK_DROP_DOWN(t->repeticao)) == 1;
 }
 
-static void definir_linha(GtkWidget *l, gboolean ok, const char *texto)
-{
+static void definir_linha(GtkWidget *l, gboolean ok, const char *texto) {
   char *t = g_strdup_printf("%s %s", ok ? "✓" : "✗", texto);
   gtk_label_set_text(GTK_LABEL(l), t);
   g_free(t);
@@ -125,8 +117,7 @@ static void definir_linha(GtkWidget *l, gboolean ok, const char *texto)
 
 static void apagar_linha(GtkWidget *l) { gtk_label_set_text(GTK_LABEL(l), ""); }
 
-static void atualizar(TelaNova *t)
-{
+static void atualizar(TelaNova *t) {
   if (t->montando)
     return;
   ler_formulario(t, &t->r);
@@ -140,38 +131,27 @@ static void atualizar(TelaNova *t)
   gtk_widget_add_css_class(t->status, v->ok ? "status-ok" : "status-erro");
   gtk_label_set_text(GTK_LABEL(t->motivo), v->motivo);
 
-  if (v->sala_idx < 0)
-  {
+  if (v->sala_idx < 0) {
     apagar_linha(t->l_hor);
     apagar_linha(t->l_dia);
-  }
-  else
-  {
+  } else {
     char txt[160], a[8], b[8], dia[16];
 
-    if (!dados_data_valida(t->r.dia))
-    {
+    if (!dados_data_valida(t->r.dia)) {
       apagar_linha(t->l_hor);
       definir_linha(t->l_dia, FALSE, "Data inválida");
-    }
-    else
-    {
+    } else {
       dados_data_texto(t->r.dia, dia, sizeof dia);
       dia[5] = '\0';
       g_snprintf(txt, sizeof txt, "Dia %s na %s", dia, t->r.sala);
       definir_linha(t->l_dia, TRUE, txt);
-      if (t->r.fim <= t->r.ini)
-      {
+      if (t->r.fim <= t->r.ini) {
         definir_linha(t->l_hor, FALSE, "Horário final antes do inicial");
-      }
-      else if (v->conflito)
-      {
+      } else if (v->conflito) {
         g_snprintf(txt, sizeof txt, "Horário em uso por %s",
                    v->atividade_conflito);
         definir_linha(t->l_hor, FALSE, txt);
-      }
-      else
-      {
+      } else {
         dados_hora_texto(t->r.ini, a, sizeof a);
         dados_hora_texto(t->r.fim, b, sizeof b);
         g_snprintf(txt, sizeof txt, "Horário livre das %s às %s", a, b);
@@ -182,8 +162,7 @@ static void atualizar(TelaNova *t)
   gtk_widget_queue_draw(t->faixa);
 }
 
-static double px(int min, int w)
-{
+static double px(int min, int w) {
   double x = (min - FAIXA_INI) * (double)w / FAIXA_TOT;
   if (x < 0)
     x = 0;
@@ -193,8 +172,7 @@ static double px(int min, int w)
 }
 
 static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
-                           gpointer dados)
-{
+                           gpointer dados) {
   TelaNova *t = (TelaNova *)dados;
   int barra = h - 18;
 
@@ -202,10 +180,8 @@ static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
   cairo_rectangle(cr, 0, 0, w, barra);
   cairo_fill(cr);
 
-  if (t->v.sala_idx >= 0 && dados_data_valida(t->r.dia))
-  {
-    for (int i = 0; i < g_n_reservas; i++)
-    {
+  if (t->v.sala_idx >= 0 && dados_data_valida(t->r.dia)) {
+    for (int i = 0; i < g_n_reservas; i++) {
       const ReservaVista *o = &g_reservas[i];
       if (!dados_reserva_ocorre_em(o, t->r.dia) ||
           strcmp(o->sala, t->r.sala) != 0)
@@ -215,8 +191,7 @@ static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
                       barra);
       cairo_fill(cr);
     }
-    if (t->r.fim > t->r.ini)
-    {
+    if (t->r.fim > t->r.ini) {
       if (t->v.ok)
         cairo_set_source_rgb(cr, 0.071, 0.153, 0.310);
       else
@@ -230,8 +205,7 @@ static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
   cairo_set_source_rgb(cr, 0.357, 0.420, 0.541);
   cairo_set_font_size(cr, 11);
   int marcas[4] = {8, 12, 16, 20};
-  for (int i = 0; i < 4; i++)
-  {
+  for (int i = 0; i < 4; i++) {
     char txt[8];
     g_snprintf(txt, sizeof txt, "%dh", marcas[i]);
     cairo_move_to(cr, px(marcas[i] * 60, w), h - 4);
@@ -241,8 +215,7 @@ static void desenhar_faixa(GtkDrawingArea *area, cairo_t *cr, int w, int h,
 
 /* recarrega a lista de salas (uma sala nova cadastrada em "Salas" aparece aqui)
  */
-static void recarregar_salas(TelaNova *t)
-{
+static void recarregar_salas(TelaNova *t) {
   char anterior[64] = "";
   GObject *it = gtk_drop_down_get_selected_item(GTK_DROP_DOWN(t->sala));
   if (it)
@@ -269,8 +242,7 @@ static void recarregar_salas(TelaNova *t)
   t->montando = FALSE;
 }
 
-static void limpar(TelaNova *t)
-{
+static void limpar(TelaNova *t) {
   t->editando_id = 0;
   t->montando = TRUE;
   gtk_widget_set_sensitive(t->data, TRUE);
@@ -287,21 +259,18 @@ static void limpar(TelaNova *t)
   atualizar(t);
 }
 
-static void ao_mudou(GObject *o, GParamSpec *p, gpointer dados)
-{
+static void ao_mudou(GObject *o, GParamSpec *p, gpointer dados) {
   atualizar((TelaNova *)dados);
 }
 static void ao_data(gpointer dados) { atualizar((TelaNova *)dados); }
 
-static void ao_mostrar(GtkWidget *w, gpointer dados)
-{
+static void ao_mostrar(GtkWidget *w, gpointer dados) {
   TelaNova *t = (TelaNova *)dados;
   recarregar_salas(t);
   t->da_busca = t->pend_busca;
   t->pend_busca = FALSE;
-  gtk_button_set_label(GTK_BUTTON(t->b_voltar), t->da_busca
-                                                    ? "Fechar"
-                                                    : "Voltar para Reservas");
+  gtk_button_set_label(GTK_BUTTON(t->b_voltar),
+                       t->da_busca ? "Fechar" : "Voltar para Reservas");
   gtk_label_set_text(GTK_LABEL(t->titulo_pag),
                      t->editando_id > 0 ? "Editar reserva" : "Nova reserva");
   gtk_button_set_label(GTK_BUTTON(t->b_salvar_w), t->editando_id > 0
@@ -310,19 +279,16 @@ static void ao_mostrar(GtkWidget *w, gpointer dados)
   gtk_widget_set_sensitive(t->repeticao, t->editando_id == 0);
   atualizar(t);
 }
-static gboolean fechar_se_modal(TelaNova *t)
-{
+static gboolean fechar_se_modal(TelaNova *t) {
   GtkRoot *root = gtk_widget_get_root(t->titulo_pag);
-  if (GTK_IS_WINDOW(root) && GTK_WIDGET(root) != t->e->janela)
-  {
+  if (GTK_IS_WINDOW(root) && GTK_WIDGET(root) != t->e->janela) {
     gtk_window_close(GTK_WINDOW(root));
     return TRUE;
   }
   return FALSE;
 }
 
-static void ao_salvar(GtkButton *b, gpointer dados)
-{
+static void ao_salvar(GtkButton *b, gpointer dados) {
   TelaNova *t = (TelaNova *)dados;
   ReservaVista r;
   char msg[240];
@@ -332,8 +298,7 @@ static void ao_salvar(GtkButton *b, gpointer dados)
            t->editando_id, r.atividade, r.tipo, r.responsavel, r.sala, r.dia,
            acao_hora(r.ini), acao_hora(r.fim), r.isRecorrente);
   r.idReserva = t->editando_id;
-  if (dados_salvar_reserva(&r, msg, sizeof msg) < 0)
-  {
+  if (dados_salvar_reserva(&r, msg, sizeof msg) < 0) {
     interface_mensagem(t->e, msg, TRUE);
     return;
   }
@@ -343,8 +308,7 @@ static void ao_salvar(GtkButton *b, gpointer dados)
     interface_ir_para(t->e, "reservas");
 }
 
-static void ao_descartar(GtkButton *b, gpointer dados)
-{
+static void ao_descartar(GtkButton *b, gpointer dados) {
   TelaNova *t = (TelaNova *)dados;
   limpar(t);
   interface_mensagem(t->e, "Reserva descartada. Nada foi salvo.", FALSE);
@@ -352,23 +316,20 @@ static void ao_descartar(GtkButton *b, gpointer dados)
     interface_ir_para(t->e, "reservas");
 }
 
-static void ao_voltar(GtkButton *b, gpointer dados)
-{
+static void ao_voltar(GtkButton *b, gpointer dados) {
   TelaNova *t = (TelaNova *)dados;
   if (!fechar_se_modal(t))
     interface_ir_para(t->e, t->da_busca ? "busca" : "reservas");
 }
 
-static GtkWidget *nova_linha_check(GtkWidget *caixa)
-{
+static GtkWidget *nova_linha_check(GtkWidget *caixa) {
   GtkWidget *l = gtk_label_new("");
   gtk_label_set_xalign(GTK_LABEL(l), 0);
   gtk_box_append(GTK_BOX(caixa), l);
   return l;
 }
 
-GtkWidget *tela_nova_reserva_criar(Estado *e)
-{
+GtkWidget *tela_nova_reserva_criar(Estado *e) {
   TelaNova *t = g_new0(TelaNova, 1);
   t->e = e;
   estilo_nova();
@@ -499,8 +460,7 @@ GtkWidget *tela_nova_reserva_criar(Estado *e)
 }
 
 /* Chamada pela tela "Buscar salas": deixa o formulário já preenchido */
-void nova_reserva_preencher(const char *sala, int dia, int ini, int fim)
-{
+void nova_reserva_preencher(const char *sala, int dia, int ini, int fim) {
   TelaNova *t = g_nova;
   if (!t)
     return;
@@ -521,8 +481,7 @@ void nova_reserva_preencher(const char *sala, int dia, int ini, int fim)
 }
 
 /* Chamada pela tela "Reservas": abre o formulário preenchido para editar */
-void nova_reserva_editar(int id)
-{
+void nova_reserva_editar(int id) {
   TelaNova *t = g_nova;
   int i = dados_indice_reserva(id);
   if (!t || i < 0)

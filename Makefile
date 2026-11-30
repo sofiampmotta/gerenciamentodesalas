@@ -34,6 +34,7 @@ clean:
 TEST_BIN = build/test_persistencia
 TEST_EXPORT_BIN = build/test_exportacao
 TEST_PDF_BIN = build/test_pdf_quadro
+TEST_LEITOR_BIN = build/test_leitor_pdf
 
 $(TEST_BIN): src/persistencia.c src/alocacao.c src/aplicacao.c tests/test_persistencia.c include/persistencia.h include/salas.h include/alocacao.h include/aplicacao.h
 	@mkdir -p build
@@ -47,8 +48,12 @@ $(TEST_PDF_BIN): src/pdf_quadro.c tests/test_pdf_quadro.c include/pdf_quadro.h
 	@mkdir -p build
 	$(CC) -std=c99 -Wall -Wextra -Iinclude $(shell pkg-config --cflags cairo cairo-pdf) src/pdf_quadro.c tests/test_pdf_quadro.c -o $@ $(shell pkg-config --libs cairo cairo-pdf)
 
-test: $(TEST_BIN) $(TEST_EXPORT_BIN) $(TEST_PDF_BIN)
-	cd build && ./test_persistencia && ./test_exportacao && ./test_pdf_quadro
+$(TEST_LEITOR_BIN): src/leitor_pdf.c src/persistencia.c src/alocacao.c src/aplicacao.c tests/test_leitor_pdf.c include/leitor_pdf.h include/persistencia.h include/aplicacao.h
+	@mkdir -p build
+	$(CC) -std=c99 -Wall -Wextra -Iinclude src/leitor_pdf.c src/persistencia.c src/alocacao.c src/aplicacao.c tests/test_leitor_pdf.c -o $@
+
+test: $(TEST_BIN) $(TEST_EXPORT_BIN) $(TEST_PDF_BIN) $(TEST_LEITOR_BIN)
+	cd build && ./test_persistencia && ./test_exportacao && ./test_pdf_quadro && ./test_leitor_pdf
 
 format:
 	$(CLANG_FORMAT) --style=LLVM -i $(C_FILES)

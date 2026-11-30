@@ -1,26 +1,26 @@
 #include "impressao.h"
 #include <string.h>
 
-static const char *DIAS_NOME[7] = {"Segunda-feira", "Terça-feira",
-                                   "Quarta-feira", "Quinta-feira",
-                                   "Sexta-feira",   "Sábado", "Domingo"};
+static const char *DIAS_NOME[7] = {
+    "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira",
+    "Sexta-feira",   "Sábado",      "Domingo"};
 static const char *DIAS_ABREV[7] = {"Seg", "Ter", "Qua", "Qui",
                                     "Sex", "Sáb", "Dom"};
 
 typedef struct {
   Estado *e;
   GtkWidget *notebook;
-  GtkWidget *semana;           /* seletor de data */
+  GtkWidget *semana; /* seletor de data */
   GtkWidget *chk_dia[7];
   GtkWidget *chk_todos;
-  GtkWidget *sala;             /* dropdown */
+  GtkWidget *sala; /* dropdown */
   GtkWidget *chk_aulas;
-  GtkWidget *busca;            /* entry de professor */
-  GtkWidget *sugestoes;        /* GtkListBox */
-  GtkWidget *chips;            /* GtkFlowBox */
-  GtkWidget *preview;          /* GtkBox */
-  GPtrArray *todos_prof;       /* char* */
-  GPtrArray *sel_prof;         /* char* */
+  GtkWidget *busca;      /* entry de professor */
+  GtkWidget *sugestoes;  /* GtkListBox */
+  GtkWidget *chips;      /* GtkFlowBox */
+  GtkWidget *preview;    /* GtkBox */
+  GPtrArray *todos_prof; /* char* */
+  GPtrArray *sel_prof;   /* char* */
   gboolean ajustando;
 } TelaImp;
 
@@ -45,16 +45,18 @@ static void estilo_imprimir(void) {
       "window .prev-rodape { font-size: 12.5px; color: #64748b; }"
       "window .chip { border-radius: 99px; padding: 3px 12px; }"
       "notebook > header > tabs > tab { background: #ffffff; border: 2px solid "
-      "#e5e7eb; border-radius: 10px; padding: 10px 16px; margin: 4px 6px 4px 0; }"
+      "#e5e7eb; border-radius: 10px; padding: 10px 16px; margin: 4px 6px 4px "
+      "0; }"
       "notebook > header > tabs > tab:checked { border-color: #a32638; "
       "background: #fbeeef; }"
-      "notebook > header > tabs > tab label { font-weight: 600; color: #1b2430; }"
+      "notebook > header > tabs > tab label { font-weight: 600; color: "
+      "#1b2430; }"
       "notebook > header > tabs { border-bottom: none; }"
       "window .botao-imprimir-grande { padding: 11px 32px; border-radius: "
       "999px; font-size: 14px; font-weight: 700; min-width: 220px; }");
-  gtk_style_context_add_provider_for_display(
-      gdk_display_get_default(), GTK_STYLE_PROVIDER(p),
-      GTK_STYLE_PROVIDER_PRIORITY_USER);
+  gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+                                             GTK_STYLE_PROVIDER(p),
+                                             GTK_STYLE_PROVIDER_PRIORITY_USER);
   g_object_unref(p);
 }
 
@@ -224,7 +226,8 @@ static void atualizar_preview(TelaImp *t) {
       char df[16], cab[96];
       data_fmt(data, df, sizeof df);
       g_snprintf(cab, sizeof cab, "%s · %s", DIAS_NOME[d], df);
-      gtk_box_append(GTK_BOX(papel), rotulo(cab, prof ? "negrito" : "prev-dia"));
+      gtk_box_append(GTK_BOX(papel),
+                     rotulo(cab, prof ? "negrito" : "prev-dia"));
 
       guint limite = ix->len > 40 ? 40 : ix->len;
       for (guint k = 0; k < limite; k++) {
@@ -258,9 +261,9 @@ static void atualizar_preview(TelaImp *t) {
     }
   }
   if (!algum && (!prof || t->sel_prof->len > 0))
-    gtk_box_append(GTK_BOX(papel),
-                   rotulo("Nenhuma aula encontrada para esta seleção.",
-                          "subtitulo"));
+    gtk_box_append(
+        GTK_BOX(papel),
+        rotulo("Nenhuma aula encontrada para esta seleção.", "subtitulo"));
 
   GDateTime *agora = g_date_time_new_now_local();
   char *quando = g_date_time_format(agora, "Gerado em %d/%m/%Y às %H:%M");
@@ -505,8 +508,7 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   t->semana = seletor_data_criar(dados_data_hoje(), ao_mudar_generico, t);
   GtkWidget *linha_sem = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 18);
   gtk_widget_add_css_class(linha_sem, "card-visao");
-  gtk_box_append(GTK_BOX(linha_sem),
-                 coluna("Semana", t->semana));
+  gtk_box_append(GTK_BOX(linha_sem), coluna("Semana", t->semana));
 
   /* dias */
   GtkWidget *dias = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
@@ -566,9 +568,9 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   t->notebook = gtk_notebook_new();
   gtk_notebook_append_page(GTK_NOTEBOOK(t->notebook), p1,
                            aba_rotulo("folder-symbolic", "Grade de ambientes"));
-  gtk_notebook_append_page(GTK_NOTEBOOK(t->notebook), p2,
-                           aba_rotulo("avatar-default-symbolic",
-                                      "Grade de professores"));
+  gtk_notebook_append_page(
+      GTK_NOTEBOOK(t->notebook), p2,
+      aba_rotulo("avatar-default-symbolic", "Grade de professores"));
   g_signal_connect(t->notebook, "switch-page", G_CALLBACK(ao_aba), t);
   gtk_box_append(GTK_BOX(pagina), t->notebook);
 
@@ -585,7 +587,8 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   /* botão grande de imprimir, no final da página, pra chamar atenção */
   GtkWidget *btn_caixa = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
   gtk_widget_set_halign(btn_caixa, GTK_ALIGN_CENTER);
-  GtkWidget *btn_icone = gtk_image_new_from_icon_name("document-print-symbolic");
+  GtkWidget *btn_icone =
+      gtk_image_new_from_icon_name("document-print-symbolic");
   gtk_image_set_pixel_size(GTK_IMAGE(btn_icone), 20);
   GtkWidget *btn_texto = gtk_label_new("Preparar impressão");
   gtk_box_append(GTK_BOX(btn_caixa), btn_icone);

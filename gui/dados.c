@@ -9,21 +9,18 @@ ReservaVista *g_reservas;
 int g_n_reservas = 0;
 static int dados_iniciados = 0;
 
-static Data data_de_codigo(int dia)
-{
+static Data data_de_codigo(int dia) {
   Data data = {dia % 100, (dia / 100) % 100, dia / 10000};
   return data;
 }
 
-static int codigo_de_data(Data data)
-{
+static int codigo_de_data(Data data) {
   return data.ano * 10000 + data.mes * 100 + data.dia;
 }
 
 static int g_dia_base_inicial = DATA_PADRAO;
 
-int dados_dia_hoje(void)
-{
+int dados_dia_hoje(void) {
   GDateTime *agora = g_date_time_new_now_local();
   if (!agora)
     return DATA_PADRAO;
@@ -36,8 +33,7 @@ int dados_dia_hoje(void)
 
 int dados_dia_base_inicial(void) { return g_dia_base_inicial; }
 
-void dados_iniciar(void)
-{
+void dados_iniciar(void) {
   if (dados_iniciados)
     return;
 
@@ -48,8 +44,7 @@ void dados_iniciar(void)
   dados_iniciados = 1;
   g_n_salas = (int)app->quantidadeSalas;
   g_salas = g_new0(SalaVista, g_n_salas);
-  for (int i = 0; i < g_n_salas; i++)
-  {
+  for (int i = 0; i < g_n_salas; i++) {
     const Sala *origem = &app->salas[i];
     SalaVista *destino = &g_salas[i];
     destino->id = origem->id;
@@ -66,8 +61,7 @@ void dados_iniciar(void)
                                       "Outro"};
   g_n_reservas = (int)app->quantidadeReservas;
   g_reservas = g_new0(ReservaVista, g_n_reservas);
-  for (int i = 0; i < g_n_reservas; i++)
-  {
+  for (int i = 0; i < g_n_reservas; i++) {
     const Reserva *origem = &app->reservas[i];
     ReservaVista *destino = &g_reservas[i];
     memset(destino, 0, sizeof *destino);
@@ -91,8 +85,7 @@ void dados_iniciar(void)
     destino->fim = origem->horario.fim;
   }
 }
-void dados_recarregar(void)
-{
+void dados_recarregar(void) {
   g_free(g_salas);
   g_free(g_reservas);
 
@@ -107,8 +100,7 @@ void dados_recarregar(void)
   dados_iniciar();
 }
 
-int dados_data_hoje(void)
-{
+int dados_data_hoje(void) {
   GDateTime *agora = g_date_time_new_now_local();
   int data = g_date_time_get_year(agora) * 10000 +
              g_date_time_get_month(agora) * 100 +
@@ -117,32 +109,27 @@ int dados_data_hoje(void)
   return data;
 }
 
-int dados_indice_sala(const char *nome)
-{
+int dados_indice_sala(const char *nome) {
   for (int i = 0; i < g_n_salas; i++)
     if (strcmp(g_salas[i].nome, nome) == 0)
       return i;
   return -1;
 }
 
-int dados_data_valida(int dia)
-{
+int dados_data_valida(int dia) {
   return g_date_valid_dmy(dia % 100, (dia / 100) % 100, dia / 10000);
 }
 
-void dados_data_texto(int dia, char *buf, size_t tam)
-{
+void dados_data_texto(int dia, char *buf, size_t tam) {
   g_snprintf(buf, tam, "%02d/%02d/%04d", dia % 100, (dia / 100) % 100,
              dia / 10000);
 }
 
-void dados_hora_texto(int min, char *buf, size_t tam)
-{
+void dados_hora_texto(int min, char *buf, size_t tam) {
   g_snprintf(buf, tam, "%02d:%02d", min / 60, min % 60);
 }
 
-int dados_reserva_ocorre_em(const ReservaVista *r, int dia)
-{
+int dados_reserva_ocorre_em(const ReservaVista *r, int dia) {
   if (!r || !dados_data_valida(dia))
     return 0;
 
@@ -159,8 +146,7 @@ int dados_reserva_ocorre_em(const ReservaVista *r, int dia)
   return reservaOcorreEm(*reserva, data_de_codigo(dia));
 }
 
-static Atividade atividade_backend(const char *tipo)
-{
+static Atividade atividade_backend(const char *tipo) {
   if (strcmp(tipo, "Aula") == 0)
     return AULA;
   if (strcmp(tipo, "Monitoria") == 0)
@@ -172,8 +158,7 @@ static Atividade atividade_backend(const char *tipo)
   return OUTRO;
 }
 
-static int id_sala_backend(Aplicacao *app, const char *nome)
-{
+static int id_sala_backend(Aplicacao *app, const char *nome) {
   if (app == NULL)
     return 0;
   for (size_t i = 0; i < app->quantidadeSalas; i++)
@@ -183,8 +168,7 @@ static int id_sala_backend(Aplicacao *app, const char *nome)
 }
 
 static void reserva_gui_backend(const ReservaVista *origem, Aplicacao *app,
-                                const Reserva *anterior, Reserva *reserva)
-{
+                                const Reserva *anterior, Reserva *reserva) {
   memset(reserva, 0, sizeof *reserva);
   if (anterior != NULL)
     *reserva = *anterior;
@@ -197,8 +181,7 @@ static void reserva_gui_backend(const ReservaVista *origem, Aplicacao *app,
   reserva->horario.comeco = origem->ini;
   reserva->horario.fim = origem->fim;
 
-  if (anterior == NULL || !anterior->isRecorrente)
-  {
+  if (anterior == NULL || !anterior->isRecorrente) {
     reserva->isRecorrente = origem->isRecorrente;
     reserva->data = data_de_codigo(origem->dia);
     reserva->horario.dia = diaDaSemana(reserva->data);
@@ -208,20 +191,16 @@ static void reserva_gui_backend(const ReservaVista *origem, Aplicacao *app,
 }
 
 static int textos_reserva_cabem_no_backend(const ReservaVista *r, char *msg,
-                                           size_t tam)
-{
-  if (strlen(r->atividade) >= sizeof(((Reserva *)0)->descricao))
-  {
+                                           size_t tam) {
+  if (strlen(r->atividade) >= sizeof(((Reserva *)0)->descricao)) {
     g_strlcpy(msg, "O nome da atividade excede o limite permitido.", tam);
     return 0;
   }
-  if (strlen(r->responsavel) >= sizeof(((Reserva *)0)->responsavel))
-  {
+  if (strlen(r->responsavel) >= sizeof(((Reserva *)0)->responsavel)) {
     g_strlcpy(msg, "O nome do responsável excede o limite permitido.", tam);
     return 0;
   }
-  if (strlen(r->sala) >= sizeof(((Sala *)0)->nome))
-  {
+  if (strlen(r->sala) >= sizeof(((Sala *)0)->nome)) {
     g_strlcpy(msg, "O nome da sala excede o limite permitido.", tam);
     return 0;
   }
@@ -229,8 +208,7 @@ static int textos_reserva_cabem_no_backend(const ReservaVista *r, char *msg,
 }
 
 int dados_conflito(const char *sala, int dia, int ini, int fim,
-                   int ignorar_id)
-{
+                   int ignorar_id) {
   Aplicacao *app = aplicacao_padrao();
   if (app == NULL)
     return -1;
@@ -246,40 +224,34 @@ int dados_conflito(const char *sala, int dia, int ini, int fim,
   return aplicacao_buscar_conflito_reserva(app, &proposta, ignorar_id, NULL);
 }
 
-static void titulo_motivo(VerificacaoReserva *v, const char *t, const char *m)
-{
+static void titulo_motivo(VerificacaoReserva *v, const char *t, const char *m) {
   g_strlcpy(v->titulo, t, sizeof v->titulo);
   g_strlcpy(v->motivo, m, sizeof v->motivo);
 }
 
-void dados_verificar_reserva(const ReservaVista *r, VerificacaoReserva *v)
-{
+void dados_verificar_reserva(const ReservaVista *r, VerificacaoReserva *v) {
   memset(v, 0, sizeof *v);
   v->sala_idx = dados_indice_sala(r->sala);
-  if (v->sala_idx < 0)
-  {
+  if (v->sala_idx < 0) {
     titulo_motivo(v, "Dados incompletos", "Escolha uma sala.");
     return;
   }
 
   v->projetor = g_salas[v->sala_idx].projetor;
 
-  if (!dados_data_valida(r->dia))
-  {
+  if (!dados_data_valida(r->dia)) {
     titulo_motivo(v, "Dados incompletos",
                   "Essa data não existe no calendário.");
     return;
   }
-  if (r->fim <= r->ini)
-  {
+  if (r->fim <= r->ini) {
     titulo_motivo(v, "Dados incompletos",
                   "O horário final precisa ser depois do inicial.");
     return;
   }
 
   Aplicacao *app = aplicacao_padrao();
-  if (app == NULL)
-  {
+  if (app == NULL) {
     titulo_motivo(v, "Erro ao verificar",
                   "Não foi possível carregar as reservas.");
     return;
@@ -287,8 +259,7 @@ void dados_verificar_reserva(const ReservaVista *r, VerificacaoReserva *v)
 
   const Reserva *anterior =
       r->idReserva > 0 ? aplicacao_buscar_reserva(app, r->idReserva) : NULL;
-  if (r->idReserva > 0 && anterior == NULL)
-  {
+  if (r->idReserva > 0 && anterior == NULL) {
     titulo_motivo(v, "Reserva não encontrada",
                   "Recarregue os dados antes de editar.");
     return;
@@ -296,8 +267,7 @@ void dados_verificar_reserva(const ReservaVista *r, VerificacaoReserva *v)
 
   Reserva proposta;
   reserva_gui_backend(r, app, anterior, &proposta);
-  if (proposta.idSala <= 0)
-  {
+  if (proposta.idSala <= 0) {
     titulo_motivo(v, "Sala não encontrada",
                   "Atualize a lista de salas e tente novamente.");
     return;
@@ -305,14 +275,12 @@ void dados_verificar_reserva(const ReservaVista *r, VerificacaoReserva *v)
   Reserva conflito;
   int status = aplicacao_buscar_conflito_reserva(app, &proposta, r->idReserva,
                                                  &conflito);
-  if (status < 0)
-  {
+  if (status < 0) {
     titulo_motivo(v, "Erro ao verificar",
                   "Não foi possível validar o horário.");
     return;
   }
-  if (status > 0)
-  {
+  if (status > 0) {
     char txt[200];
     v->conflito = 1;
     g_strlcpy(v->atividade_conflito, conflito.descricao,
@@ -322,8 +290,7 @@ void dados_verificar_reserva(const ReservaVista *r, VerificacaoReserva *v)
                  "A série semanal conflita com %s durante o período. ",
                  conflito.descricao);
     else
-      g_snprintf(txt, sizeof txt,
-                 "A %s já está ocupada nesse horário por %s.",
+      g_snprintf(txt, sizeof txt, "A %s já está ocupada nesse horário por %s.",
                  r->sala, conflito.descricao);
     titulo_motivo(v, "Conflito de horário", txt);
     return;
@@ -333,17 +300,14 @@ void dados_verificar_reserva(const ReservaVista *r, VerificacaoReserva *v)
   v->ok = 1;
 }
 
-int dados_salvar_reserva(const ReservaVista *r, char *msg, size_t tam)
-{
+int dados_salvar_reserva(const ReservaVista *r, char *msg, size_t tam) {
   if (r->idReserva > 0)
     return dados_atualizar_reserva(r, msg, tam) == 0 ? 1 : -1;
-  if (r->atividade[0] == '\0')
-  {
+  if (r->atividade[0] == '\0') {
     g_strlcpy(msg, "Informe o nome da atividade.", tam);
     return -1;
   }
-  if (r->responsavel[0] == '\0')
-  {
+  if (r->responsavel[0] == '\0') {
     g_strlcpy(msg, "Informe o responsável pela reserva.", tam);
     return -1;
   }
@@ -352,15 +316,13 @@ int dados_salvar_reserva(const ReservaVista *r, char *msg, size_t tam)
 
   VerificacaoReserva v;
   dados_verificar_reserva(r, &v);
-  if (!v.ok)
-  {
+  if (!v.ok) {
     g_strlcpy(msg, v.motivo[0] ? v.motivo : v.titulo, tam);
     return -1;
   }
 
   Aplicacao *app = aplicacao_padrao();
-  if (app == NULL)
-  {
+  if (app == NULL) {
     g_strlcpy(msg, "Não foi possível carregar os dados para salvar a reserva.",
               tam);
     return -1;
@@ -368,8 +330,7 @@ int dados_salvar_reserva(const ReservaVista *r, char *msg, size_t tam)
 
   Reserva nova;
   reserva_gui_backend(r, app, NULL, &nova);
-  if (!aplicacao_salvar_reservas(app, &nova, 1))
-  {
+  if (!aplicacao_salvar_reservas(app, &nova, 1)) {
     g_strlcpy(msg, "Não foi possível persistir a reserva.", tam);
     return -1;
   }
@@ -389,29 +350,24 @@ int dados_salvar_reserva(const ReservaVista *r, char *msg, size_t tam)
   return 1;
 }
 
-int dados_indice_reserva(int id)
-{
+int dados_indice_reserva(int id) {
   for (int i = 0; i < g_n_reservas; i++)
     if (g_reservas[i].idReserva == id)
       return i;
   return -1;
 }
 
-int dados_atualizar_reserva(const ReservaVista *r, char *msg, size_t tam)
-{
+int dados_atualizar_reserva(const ReservaVista *r, char *msg, size_t tam) {
   int i = dados_indice_reserva(r->idReserva);
-  if (i < 0)
-  {
+  if (i < 0) {
     g_strlcpy(msg, "Reserva não encontrada.", tam);
     return -1;
   }
-  if (r->atividade[0] == '\0')
-  {
+  if (r->atividade[0] == '\0') {
     g_strlcpy(msg, "Informe o nome da atividade.", tam);
     return -1;
   }
-  if (r->responsavel[0] == '\0')
-  {
+  if (r->responsavel[0] == '\0') {
     g_strlcpy(msg, "Informe o responsável pela reserva.", tam);
     return -1;
   }
@@ -420,23 +376,20 @@ int dados_atualizar_reserva(const ReservaVista *r, char *msg, size_t tam)
 
   VerificacaoReserva v;
   dados_verificar_reserva(r, &v);
-  if (!v.ok)
-  {
+  if (!v.ok) {
     g_strlcpy(msg, v.motivo[0] ? v.motivo : v.titulo, tam);
     return -1;
   }
 
   Aplicacao *app = aplicacao_padrao();
   Reserva *anterior = aplicacao_buscar_reserva(app, r->idReserva);
-  if (anterior == NULL)
-  {
+  if (anterior == NULL) {
     g_strlcpy(msg, "Reserva não encontrada nos dados persistentes.", tam);
     return -1;
   }
   Reserva atualizada;
   reserva_gui_backend(r, app, anterior, &atualizada);
-  if (!aplicacao_editar_reserva(app, r->idReserva, atualizada))
-  {
+  if (!aplicacao_editar_reserva(app, r->idReserva, atualizada)) {
     g_strlcpy(msg, "Não foi possível persistir as alterações da reserva.", tam);
     return -1;
   }

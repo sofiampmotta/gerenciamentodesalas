@@ -21,6 +21,7 @@ void estilo_aplicar(void);
 void login_sair(GtkButton *b, gpointer dados);
 
 GtkWidget *tela_visao_criar(Estado *e);
+GtkWidget *pendencias_abrir(Estado *e);
 GtkWidget *tela_busca_criar(Estado *e);
 GtkWidget *tela_reservas_criar(Estado *e);
 GtkWidget *tela_imprimir_criar(Estado *e);

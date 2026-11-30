@@ -22,16 +22,16 @@ static const char *DIAS[] = {"",
                              "Sábado",
                              "Domingo"};
 static const char *MESES[] = {
-    "", "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"};
+    "",      "janeiro", "fevereiro", "março",   "abril",    "maio",    "junho",
+    "julho", "agosto",  "setembro",  "outubro", "novembro", "dezembro"};
 
-typedef struct
-{
+typedef struct {
   Estado *e;
   GtkWidget *data, *tipo, *sala, *popover;
   GtkWidget *titulo_dia, *quadro, *ocupacao;
   GtkWidget *r_uso, *r_ocup, *r_conf, *r_salas;
   GtkWidget *btn_conf_toggle, *revealer_conf, *lista_conf;
+  GtkWidget *b_pendencias;
   int ult_n_salas;
   int ult_n_reservas;
   int ult_dia;
@@ -40,21 +40,18 @@ typedef struct
   gboolean renderizado;
 } TelaVisao;
 
-typedef struct
-{
+typedef struct {
   int dia;
   char tipo[16];
   char sala[64];
 } Filtro;
-typedef struct
-{
+typedef struct {
   char sala[64];
   char tipo[16];
   int dia;
 } FaixaOc;
 
-typedef struct
-{
+typedef struct {
   TelaVisao *tela;
   ReservaExportacao *reservas;
   size_t quantidade;
@@ -64,8 +61,7 @@ typedef struct
   gboolean pdf;
 } ExportacaoPendente;
 
-static void estilo_visao(void)
-{
+static void estilo_visao(void) {
   static gboolean carregado = FALSE;
   if (carregado)
     return;
@@ -93,8 +89,7 @@ static void estilo_visao(void)
 }
 
 static GtkWidget *rotulo(const char *txt, int largura, gboolean expande,
-                         gboolean negrito)
-{
+                         gboolean negrito) {
   GtkWidget *l = gtk_label_new(txt);
   gtk_label_set_xalign(GTK_LABEL(l), 0);
   gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END);
@@ -108,15 +103,13 @@ static GtkWidget *rotulo(const char *txt, int largura, gboolean expande,
   return l;
 }
 
-static void limpar(GtkWidget *caixa)
-{
+static void limpar(GtkWidget *caixa) {
   GtkWidget *f;
   while ((f = gtk_widget_get_first_child(caixa)) != NULL)
     gtk_box_remove(GTK_BOX(caixa), f);
 }
 
-static const char *classe_chip(const char *tipo)
-{
+static const char *classe_chip(const char *tipo) {
   if (strcmp(tipo, "Monitoria") == 0)
     return "chip-monitoria";
   if (strcmp(tipo, "Extensão") == 0)
@@ -126,8 +119,7 @@ static const char *classe_chip(const char *tipo)
   return NULL;
 }
 
-static int passa(const ReservaVista *r, const Filtro *f)
-{
+static int passa(const ReservaVista *r, const Filtro *f) {
   if (!dados_reserva_ocorre_em(r, f->dia))
     return 0;
   if (f->tipo[0] && strcmp(r->tipo, f->tipo) != 0)
@@ -137,8 +129,7 @@ static int passa(const ReservaVista *r, const Filtro *f)
   return 1;
 }
 
-static int comparar(const void *pa, const void *pb)
-{
+static int comparar(const void *pa, const void *pb) {
   const ReservaVista *x = &g_reservas[*(const int *)pa];
   const ReservaVista *y = &g_reservas[*(const int *)pb];
   if (x->ini != y->ini)
@@ -148,8 +139,7 @@ static int comparar(const void *pa, const void *pb)
   return strcmp(x->sala, y->sala);
 }
 
-static GtkWidget *linha_reserva(const ReservaVista *r)
-{
+static GtkWidget *linha_reserva(const ReservaVista *r) {
   GtkWidget *linha = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_add_css_class(linha, "linha-quadro");
 
@@ -158,8 +148,7 @@ static GtkWidget *linha_reserva(const ReservaVista *r)
   gtk_widget_set_size_request(ativ, COL_ATIV, -1);
   gtk_box_append(GTK_BOX(ativ), rotulo(r->atividade, 0, FALSE, TRUE));
   const char *classe = classe_chip(r->tipo);
-  if (classe)
-  {
+  if (classe) {
     GtkWidget *chip = gtk_label_new(r->tipo);
     gtk_widget_add_css_class(chip, "chip");
     gtk_widget_add_css_class(chip, classe);
@@ -173,8 +162,7 @@ static GtkWidget *linha_reserva(const ReservaVista *r)
   return linha;
 }
 
-static GtkWidget *cabecalho(void)
-{
+static GtkWidget *cabecalho(void) {
   GtkWidget *c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_add_css_class(c, "cab-quadro");
   GtkWidget *h = gtk_label_new("Horário");
@@ -188,8 +176,7 @@ static GtkWidget *cabecalho(void)
   return c;
 }
 
-static void montar_quadro(TelaVisao *t, const Filtro *f)
-{
+static void montar_quadro(TelaVisao *t, const Filtro *f) {
   limpar(t->quadro);
   int *idx = g_new(int, g_n_reservas);
   int n = 0;
@@ -198,8 +185,7 @@ static void montar_quadro(TelaVisao *t, const Filtro *f)
       idx[n++] = i;
   qsort(idx, n, sizeof(int), comparar);
 
-  if (n == 0)
-  {
+  if (n == 0) {
     GtkWidget *l = gtk_label_new("Nenhuma ocupação para esses filtros.");
     gtk_widget_add_css_class(l, "subtitulo");
     gtk_label_set_xalign(GTK_LABEL(l), 0);
@@ -210,8 +196,7 @@ static void montar_quadro(TelaVisao *t, const Filtro *f)
   }
 
   int k = 0;
-  while (k < n)
-  {
+  while (k < n) {
     const ReservaVista *p = &g_reservas[idx[k]];
     int j = k;
     while (j < n && g_reservas[idx[j]].ini == p->ini &&
@@ -240,8 +225,7 @@ static void montar_quadro(TelaVisao *t, const Filtro *f)
   g_free(idx);
 }
 
-static double px(int min, int w)
-{
+static double px(int min, int w) {
   double x = (min - FAIXA_INI) * (double)w / FAIXA_TOT;
   if (x < 0)
     x = 0;
@@ -251,8 +235,7 @@ static double px(int min, int w)
 }
 
 static void desenhar_oc(GtkDrawingArea *area, cairo_t *cr, int w, int h,
-                        gpointer dados)
-{
+                        gpointer dados) {
   const FaixaOc *f = (const FaixaOc *)dados;
   int barra = h - 14;
 
@@ -261,8 +244,7 @@ static void desenhar_oc(GtkDrawingArea *area, cairo_t *cr, int w, int h,
   cairo_fill(cr);
 
   cairo_set_source_rgb(cr, 0.62, 0.11, 0.14);
-  for (int i = 0; i < g_n_reservas; i++)
-  {
+  for (int i = 0; i < g_n_reservas; i++) {
     const ReservaVista *o = &g_reservas[i];
     if (!dados_reserva_ocorre_em(o, f->dia) || strcmp(o->sala, f->sala) != 0)
       continue;
@@ -278,8 +260,7 @@ static void desenhar_oc(GtkDrawingArea *area, cairo_t *cr, int w, int h,
                          CAIRO_FONT_WEIGHT_BOLD);
   cairo_set_font_size(cr, 13);
   int marcas[4] = {8, 12, 16, 20};
-  for (int i = 0; i < 4; i++)
-  {
+  for (int i = 0; i < 4; i++) {
     char txt[8];
     g_snprintf(txt, sizeof txt, "%dh", marcas[i]);
     cairo_move_to(cr, px(marcas[i] * 60, w), h - 2);
@@ -287,18 +268,15 @@ static void desenhar_oc(GtkDrawingArea *area, cairo_t *cr, int w, int h,
   }
 }
 
-static void montar_ocupacao(TelaVisao *t, const Filtro *f)
-{
+static void montar_ocupacao(TelaVisao *t, const Filtro *f) {
   limpar(t->ocupacao);
-  for (int s = 0; s < g_n_salas; s++)
-  {
+  for (int s = 0; s < g_n_salas; s++) {
     const SalaVista *sl = &g_salas[s];
     if (f->sala[0] && strcmp(sl->nome, f->sala) != 0)
       continue;
 
     int n = 0;
-    for (int i = 0; i < g_n_reservas; i++)
-    {
+    for (int i = 0; i < g_n_reservas; i++) {
       const ReservaVista *r = &g_reservas[i];
       if (!dados_reserva_ocorre_em(r, f->dia) || strcmp(r->sala, sl->nome) != 0)
         continue;
@@ -342,15 +320,13 @@ static void montar_ocupacao(TelaVisao *t, const Filtro *f)
   }
 }
 
-static void definir(GtkWidget *l, int n, const char *resto)
-{
+static void definir(GtkWidget *l, int n, const char *resto) {
   char *m = g_markup_printf_escaped("<b>%d</b> %s", n, resto);
   gtk_label_set_markup(GTK_LABEL(l), m);
   g_free(m);
 }
 
-static void ao_toggle_conf(GtkToggleButton *btn, gpointer dados)
-{
+static void ao_toggle_conf(GtkToggleButton *btn, gpointer dados) {
   TelaVisao *t = (TelaVisao *)dados;
   gboolean ativo = gtk_toggle_button_get_active(btn);
   gtk_button_set_label(GTK_BUTTON(btn), ativo ? "▾" : "▸");
@@ -358,8 +334,7 @@ static void ao_toggle_conf(GtkToggleButton *btn, gpointer dados)
     gtk_revealer_set_reveal_child(GTK_REVEALER(t->revealer_conf), ativo);
 }
 
-static void resumo(TelaVisao *t, int dia)
-{
+static void resumo(TelaVisao *t, int dia) {
   int ocup = 0, conflitos = 0, uso = 0;
   if (t->lista_conf)
     limpar(t->lista_conf);
@@ -370,22 +345,18 @@ static void resumo(TelaVisao *t, int dia)
   int minuto_atual =
       g_date_time_get_hour(agora) * 60 + g_date_time_get_minute(agora);
   g_date_time_unref(agora);
-  for (int i = 0; i < g_n_reservas; i++)
-  {
+  for (int i = 0; i < g_n_reservas; i++) {
     if (!dados_reserva_ocorre_em(&g_reservas[i], dia))
       continue;
     ocup++;
-    for (int j = i + 1; j < g_n_reservas; j++)
-    {
+    for (int j = i + 1; j < g_n_reservas; j++) {
       if (!dados_reserva_ocorre_em(&g_reservas[j], dia) ||
           strcmp(g_reservas[i].sala, g_reservas[j].sala) != 0)
         continue;
       if (g_reservas[i].ini < g_reservas[j].fim &&
-          g_reservas[j].ini < g_reservas[i].fim)
-      {
+          g_reservas[j].ini < g_reservas[i].fim) {
         conflitos++;
-        if (t->lista_conf)
-        {
+        if (t->lista_conf) {
           int c_ini = g_reservas[i].ini > g_reservas[j].ini ? g_reservas[i].ini
                                                             : g_reservas[j].ini;
           int c_fim = g_reservas[i].fim < g_reservas[j].fim ? g_reservas[i].fim
@@ -411,11 +382,9 @@ static void resumo(TelaVisao *t, int dia)
       }
     }
   }
-  for (int s = 0; s < g_n_salas; s++)
-  {
+  for (int s = 0; s < g_n_salas; s++) {
     int em_uso = 0, no_dia = 0;
-    for (int i = 0; i < g_n_reservas; i++)
-    {
+    for (int i = 0; i < g_n_reservas; i++) {
       const ReservaVista *r = &g_reservas[i];
       if (!dados_reserva_ocorre_em(r, dia) ||
           strcmp(r->sala, g_salas[s].nome) != 0)
@@ -431,18 +400,15 @@ static void resumo(TelaVisao *t, int dia)
           dia == hoje ? "salas em uso agora" : "salas com ocupação no dia");
   definir(t->r_ocup, ocup, ocup == 1 ? "ocupação no dia" : "ocupações no dia");
   definir(t->r_conf, conflitos, conflitos == 1 ? "conflito" : "conflitos");
-  if (t->btn_conf_toggle)
-  {
+  if (t->btn_conf_toggle) {
     gtk_widget_set_sensitive(t->btn_conf_toggle, conflitos > 0);
     if (conflitos == 0 &&
-        gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(t->btn_conf_toggle)))
-    {
+        gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(t->btn_conf_toggle))) {
       gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(t->btn_conf_toggle),
                                    FALSE);
     }
   }
-  if (t->lista_conf && conflitos == 0)
-  {
+  if (t->lista_conf && conflitos == 0) {
     GtkWidget *vazio = gtk_label_new("Nenhum conflito neste dia.");
     gtk_label_set_xalign(GTK_LABEL(vazio), 0);
     gtk_widget_add_css_class(vazio, "subtitulo");
@@ -451,8 +417,7 @@ static void resumo(TelaVisao *t, int dia)
   definir(t->r_salas, g_n_salas, "salas cadastradas");
 }
 
-static void ler_filtro(TelaVisao *t, Filtro *f)
-{
+static void ler_filtro(TelaVisao *t, Filtro *f) {
   f->dia = seletor_data_get(t->data);
 
   guint i = gtk_drop_down_get_selected(GTK_DROP_DOWN(t->tipo));
@@ -462,8 +427,7 @@ static void ler_filtro(TelaVisao *t, Filtro *f)
 
   guint s = gtk_drop_down_get_selected(GTK_DROP_DOWN(t->sala));
   f->sala[0] = '\0';
-  if (s != GTK_INVALID_LIST_POSITION && s > 0)
-  {
+  if (s != GTK_INVALID_LIST_POSITION && s > 0) {
     GObject *it = gtk_drop_down_get_selected_item(GTK_DROP_DOWN(t->sala));
     if (it)
       g_strlcpy(f->sala, gtk_string_object_get_string(GTK_STRING_OBJECT(it)),
@@ -471,8 +435,7 @@ static void ler_filtro(TelaVisao *t, Filtro *f)
   }
 }
 
-static void registrar_filtro_renderizado(TelaVisao *t)
-{
+static void registrar_filtro_renderizado(TelaVisao *t) {
   Filtro f;
   ler_filtro(t, &f);
   t->ult_n_salas = g_n_salas;
@@ -483,10 +446,8 @@ static void registrar_filtro_renderizado(TelaVisao *t)
   t->renderizado = TRUE;
 }
 
-static void filtro_renderizado(TelaVisao *t, Filtro *f)
-{
-  if (!t->renderizado)
-  {
+static void filtro_renderizado(TelaVisao *t, Filtro *f) {
+  if (!t->renderizado) {
     ler_filtro(t, f);
     return;
   }
@@ -495,8 +456,7 @@ static void filtro_renderizado(TelaVisao *t, Filtro *f)
   g_strlcpy(f->sala, t->ult_sala, sizeof f->sala);
 }
 
-static void atualizar(TelaVisao *t)
-{
+static void atualizar(TelaVisao *t) {
   Filtro f;
   ler_filtro(t, &f);
   if (!dados_data_valida(f.dia))
@@ -515,15 +475,13 @@ static void atualizar(TelaVisao *t)
   resumo(t, f.dia);
 }
 
-static void recarregar_salas(TelaVisao *t)
-{
+static void recarregar_salas(TelaVisao *t) {
   if (t->renderizado && t->ult_n_salas == g_n_salas)
     return;
   t->ult_n_salas = g_n_salas;
   char antes[64] = "";
   guint sel = gtk_drop_down_get_selected(GTK_DROP_DOWN(t->sala));
-  if (sel != GTK_INVALID_LIST_POSITION && sel > 0)
-  {
+  if (sel != GTK_INVALID_LIST_POSITION && sel > 0) {
     GObject *it = gtk_drop_down_get_selected_item(GTK_DROP_DOWN(t->sala));
     if (it)
       g_strlcpy(antes, gtk_string_object_get_string(GTK_STRING_OBJECT(it)),
@@ -549,10 +507,37 @@ static void recarregar_salas(TelaVisao *t)
   gtk_drop_down_set_selected(GTK_DROP_DOWN(t->sala), pos);
 }
 
-static void ao_mostrar(GtkWidget *w, gpointer dados)
-{
+static void atualizar_pendencias(TelaVisao *t) {
+  Aplicacao *app = aplicacao_padrao();
+  size_t quantidade = app ? app->quantidadePendencias : 0;
+  gtk_widget_set_visible(t->b_pendencias, quantidade > 0);
+  if (quantidade > 0) {
+    char *texto =
+        g_strdup_printf("Pendências (%lu)", (unsigned long)quantidade);
+    gtk_button_set_label(GTK_BUTTON(t->b_pendencias), texto);
+    g_free(texto);
+  }
+}
+
+static void ao_fechar_pendencias(GtkWidget *janela, gpointer dados) {
+  (void)janela;
+  TelaVisao *t = dados;
+  atualizar_pendencias(t);
+  t->renderizado = FALSE;
+  atualizar(t);
+}
+
+static void ao_pendencias(GtkButton *botao, gpointer dados) {
+  (void)botao;
+  TelaVisao *t = dados;
+  GtkWidget *janela = pendencias_abrir(t->e);
+  g_signal_connect(janela, "destroy", G_CALLBACK(ao_fechar_pendencias), t);
+}
+
+static void ao_mostrar(GtkWidget *w, gpointer dados) {
   (void)w;
   TelaVisao *t = (TelaVisao *)dados;
+  atualizar_pendencias(t);
   Filtro f;
   ler_filtro(t, &f);
   if (t->renderizado && t->ult_n_salas == g_n_salas &&
@@ -564,8 +549,7 @@ static void ao_mostrar(GtkWidget *w, gpointer dados)
   registrar_filtro_renderizado(t);
 }
 
-static int comparar_exportacao(const void *pa, const void *pb)
-{
+static int comparar_exportacao(const void *pa, const void *pb) {
   const ReservaExportacao *a = pa;
   const ReservaExportacao *b = pb;
   if (a->inicio != b->inicio)
@@ -575,8 +559,7 @@ static int comparar_exportacao(const void *pa, const void *pb)
   return strcmp(a->sala, b->sala);
 }
 
-static char *caminho_com_extensao(const char *caminho, const char *extensao)
-{
+static char *caminho_com_extensao(const char *caminho, const char *extensao) {
   size_t tamanho = strlen(caminho);
   size_t tamanhoExtensao = strlen(extensao);
   if (tamanho >= tamanhoExtensao &&
@@ -596,27 +579,21 @@ static char *caminho_com_extensao(const char *caminho, const char *extensao)
   return resultado;
 }
 
-static void liberar_exportacao(ExportacaoPendente *pendente)
-{
+static void liberar_exportacao(ExportacaoPendente *pendente) {
   g_free(pendente->reservas);
   g_free(pendente);
 }
 
 static void ao_salvar_exportacao(GtkNativeDialog *dialog, int resposta,
-                                 gpointer dados)
-{
+                                 gpointer dados) {
   ExportacaoPendente *pendente = dados;
-  if (resposta == GTK_RESPONSE_ACCEPT)
-  {
+  if (resposta == GTK_RESPONSE_ACCEPT) {
     GFile *arquivo = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
     char *caminho = arquivo ? g_file_get_path(arquivo) : NULL;
-    if (!caminho)
-    {
+    if (!caminho) {
       interface_mensagem(pendente->tela->e,
                          "Não foi possível obter o caminho do arquivo.", TRUE);
-    }
-    else
-    {
+    } else {
       const char *extensao = pendente->pdf ? ".pdf" : ".csv";
       char *destino = caminho_com_extensao(caminho, extensao);
       int sucesso =
@@ -629,14 +606,11 @@ static void ao_salvar_exportacao(GtkNativeDialog *dialog, int resposta,
                              pendente->tipo[0] ? pendente->tipo : NULL,
                              pendente->sala[0] ? pendente->sala : NULL,
                              pendente->reservas, pendente->quantidade);
-      if (sucesso)
-      {
+      if (sucesso) {
         char *mensagem = g_strdup_printf("Arquivo exportado: %s", destino);
         interface_mensagem(pendente->tela->e, mensagem, FALSE);
         g_free(mensagem);
-      }
-      else
-      {
+      } else {
         char *mensagem =
             g_strdup_printf("Não foi possível exportar o arquivo: %s", destino);
         interface_mensagem(pendente->tela->e, mensagem, TRUE);
@@ -654,12 +628,10 @@ static void ao_salvar_exportacao(GtkNativeDialog *dialog, int resposta,
   liberar_exportacao(pendente);
 }
 
-static void exportar(TelaVisao *t, gboolean pdf)
-{
+static void exportar(TelaVisao *t, gboolean pdf) {
   Filtro f;
   filtro_renderizado(t, &f);
-  if (!dados_data_valida(f.dia))
-  {
+  if (!dados_data_valida(f.dia)) {
     interface_mensagem(t->e, "A data exibida não é válida.", TRUE);
     return;
   }
@@ -672,8 +644,7 @@ static void exportar(TelaVisao *t, gboolean pdf)
   g_strlcpy(pendente->sala, f.sala, sizeof pendente->sala);
   pendente->reservas = g_new0(ReservaExportacao, g_n_reservas);
 
-  for (int i = 0; i < g_n_reservas; i++)
-  {
+  for (int i = 0; i < g_n_reservas; i++) {
     const ReservaVista *r = &g_reservas[i];
     if (!passa(r, &f))
       continue;
@@ -713,18 +684,15 @@ static void exportar(TelaVisao *t, gboolean pdf)
   gtk_native_dialog_show(GTK_NATIVE_DIALOG(seletor));
 }
 
-static void ao_pdf(GtkButton *b, gpointer dados)
-{
+static void ao_pdf(GtkButton *b, gpointer dados) {
   (void)b;
   exportar((TelaVisao *)dados, TRUE);
 }
-static void ao_csv(GtkButton *b, gpointer dados)
-{
+static void ao_csv(GtkButton *b, gpointer dados) {
   (void)b;
   exportar((TelaVisao *)dados, FALSE);
 }
-typedef struct
-{
+typedef struct {
   TelaVisao *t;
   char *caminho;
   GtkWidget *inicio;
@@ -732,17 +700,14 @@ typedef struct
 } ImportacaoPDF;
 
 static void ao_confirmar_importacao(GtkDialog *dialog, int resposta,
-                                    gpointer dados)
-{
+                                    gpointer dados) {
   ImportacaoPDF *imp = dados;
 
-  if (resposta == GTK_RESPONSE_ACCEPT)
-  {
+  if (resposta == GTK_RESPONSE_ACCEPT) {
     int ini = seletor_data_get(imp->inicio);
     int fim = seletor_data_get(imp->fim);
 
-    if (!dados_data_valida(ini) || !dados_data_valida(fim) || ini > fim)
-    {
+    if (!dados_data_valida(ini) || !dados_data_valida(fim) || ini > fim) {
       interface_mensagem(imp->t->e, "Período inválido.", TRUE);
       return;
     }
@@ -753,31 +718,46 @@ static void ao_confirmar_importacao(GtkDialog *dialog, int resposta,
 
     Aplicacao *app = aplicacao_padrao();
 
-    size_t importadas = 0;
-    size_t duplicadas = 0;
+    ResumoImportacao resumo;
+    int resultado =
+        importarPDF(app, imp->caminho, dataInicio, dataFim, &resumo);
 
-    int sucesso = importarPDF(app, imp->caminho, dataInicio, dataFim,
-                              &importadas, &duplicadas);
-
-    if (sucesso)
-    {
+    if (resultado == LEITOR_OK || resultado == LEITOR_ERRO_PENDENCIAS) {
       dados_recarregar();
 
       imp->t->renderizado = FALSE;
       atualizar(imp->t);
       registrar_filtro_renderizado(imp->t);
 
-      char mensagem[200];
-
-      g_snprintf(mensagem, sizeof mensagem,
-                 "%zu reservas importadas. "
-                 "%zu duplicadas ignoradas.",
-                 importadas, duplicadas);
-
-      interface_mensagem(imp->t->e, mensagem, FALSE);
-    }
-    else
-    {
+      GString *mensagem = g_string_new(NULL);
+      g_string_append_printf(mensagem,
+                             "%zu reservas importadas; %zu "
+                             "duplicadas ignoradas.",
+                             resumo.importadas, resumo.duplicadas);
+      if (resumo.conflitos > 0)
+        g_string_append_printf(mensagem, " %zu com conflito.",
+                               resumo.conflitos);
+      if (resumo.semSala > 0)
+        g_string_append_printf(mensagem, " %zu sem sala válida.",
+                               resumo.semSala);
+      if (resumo.pendentes > 0)
+        g_string_append_printf(mensagem, " %zu salvas em Pendências.",
+                               resumo.pendentes);
+      atualizar_pendencias(imp->t);
+      interface_mensagem(imp->t->e, mensagem->str,
+                         resultado == LEITOR_ERRO_PENDENCIAS);
+      g_string_free(mensagem, TRUE);
+    } else if (resultado == LEITOR_ERRO_SALVAR) {
+      interface_mensagem(imp->t->e,
+                         "O PDF foi lido, mas as reservas não puderam ser "
+                         "salvas.",
+                         TRUE);
+    } else if (resultado == LEITOR_SEM_PDF) {
+      interface_mensagem(imp->t->e,
+                         "Não foi possível converter o PDF. Verifique se o "
+                         "pdftotext está instalado.",
+                         TRUE);
+    } else {
       interface_mensagem(imp->t->e,
                          "Falha na importação. Verifique o PDF, "
                          "as salas e os conflitos.",
@@ -789,8 +769,7 @@ static void ao_confirmar_importacao(GtkDialog *dialog, int resposta,
   g_free(imp->caminho);
   g_free(imp);
 }
-static void solicitar_periodo_pdf(TelaVisao *t, const char *caminho)
-{
+static void solicitar_periodo_pdf(TelaVisao *t, const char *caminho) {
   ImportacaoPDF *imp = g_new0(ImportacaoPDF, 1);
 
   imp->t = t;
@@ -831,20 +810,16 @@ static void solicitar_periodo_pdf(TelaVisao *t, const char *caminho)
 }
 
 static void ao_selecionar_pdf(GtkNativeDialog *dialog, int resposta,
-                              gpointer dados)
-{
+                              gpointer dados) {
   TelaVisao *t = (TelaVisao *)dados;
 
-  if (resposta == GTK_RESPONSE_ACCEPT)
-  {
+  if (resposta == GTK_RESPONSE_ACCEPT) {
     GFile *arquivo = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
 
-    if (arquivo)
-    {
+    if (arquivo) {
       char *caminho = g_file_get_path(arquivo);
 
-      if (caminho)
-      {
+      if (caminho) {
         acao_log("PDF selecionado: %s", caminho);
 
         solicitar_periodo_pdf(t, caminho);
@@ -859,8 +834,7 @@ static void ao_selecionar_pdf(GtkNativeDialog *dialog, int resposta,
   g_object_unref(dialog);
 }
 
-static void executar_importacao_pdf(TelaVisao *t)
-{
+static void executar_importacao_pdf(TelaVisao *t) {
   GtkFileChooserNative *seletor = gtk_file_chooser_native_new(
       "Selecionar PDF da grade", GTK_WINDOW(t->e->janela),
       GTK_FILE_CHOOSER_ACTION_OPEN, "Selecionar", "Cancelar");
@@ -881,37 +855,31 @@ static void executar_importacao_pdf(TelaVisao *t)
 
 #if GTK_CHECK_VERSION(4, 10, 0)
 static void ao_resposta_alerta_pdf(GObject *source, GAsyncResult *res,
-                                   gpointer dados)
-{
+                                   gpointer dados) {
   GtkAlertDialog *dialog = GTK_ALERT_DIALOG(source);
   TelaVisao *t = (TelaVisao *)dados;
   GError *err = NULL;
   int escolha = gtk_alert_dialog_choose_finish(dialog, res, &err);
-  if (err)
-  {
+  if (err) {
     g_error_free(err);
     return;
   }
-  if (escolha == 1)
-  {
+  if (escolha == 1) {
     executar_importacao_pdf(t);
   }
 }
 #else
 static void ao_resposta_dialog_pdf(GtkDialog *dialog, int response_id,
-                                   gpointer dados)
-{
+                                   gpointer dados) {
   TelaVisao *t = (TelaVisao *)dados;
   gtk_window_destroy(GTK_WINDOW(dialog));
-  if (response_id == GTK_RESPONSE_ACCEPT)
-  {
+  if (response_id == GTK_RESPONSE_ACCEPT) {
     executar_importacao_pdf(t);
   }
 }
 #endif
 
-static void ao_importar_pdf(GtkButton *b, gpointer dados)
-{
+static void ao_importar_pdf(GtkButton *b, gpointer dados) {
   (void)b;
   TelaVisao *t = (TelaVisao *)dados;
   GtkWindow *janela = (t->e && t->e->janela) ? GTK_WINDOW(t->e->janela) : NULL;
@@ -941,8 +909,7 @@ static void ao_importar_pdf(GtkButton *b, gpointer dados)
 #endif
 }
 
-static void ao_aplicar(GtkButton *b, gpointer dados)
-{
+static void ao_aplicar(GtkButton *b, gpointer dados) {
   TelaVisao *t = (TelaVisao *)dados;
   Filtro f;
   ler_filtro(t, &f);
@@ -953,8 +920,7 @@ static void ao_aplicar(GtkButton *b, gpointer dados)
   interface_mensagem(t->e, "Filtros aplicados.", FALSE);
 }
 
-static GtkWidget *coluna_filtro(const char *titulo, GtkWidget *campo)
-{
+static GtkWidget *coluna_filtro(const char *titulo, GtkWidget *campo) {
   GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
   GtkWidget *l = gtk_label_new(titulo);
   gtk_widget_add_css_class(l, "subtitulo");
@@ -965,8 +931,7 @@ static GtkWidget *coluna_filtro(const char *titulo, GtkWidget *campo)
   return c;
 }
 
-static GtkWidget *cartao_titulo(const char *titulo)
-{
+static GtkWidget *cartao_titulo(const char *titulo) {
   GtkWidget *c = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
   gtk_widget_add_css_class(c, "card-visao");
   GtkWidget *l = gtk_label_new(titulo);
@@ -976,8 +941,7 @@ static GtkWidget *cartao_titulo(const char *titulo)
   return c;
 }
 
-GtkWidget *tela_visao_criar(Estado *e)
-{
+GtkWidget *tela_visao_criar(Estado *e) {
   TelaVisao *t = g_new0(TelaVisao, 1);
   t->e = e;
   estilo_visao();
@@ -1028,7 +992,15 @@ GtkWidget *tela_visao_criar(Estado *e)
   gtk_widget_set_valign(btn_importar_pdf, GTK_ALIGN_START);
   g_signal_connect(btn_importar_pdf, "clicked", G_CALLBACK(ao_importar_pdf), t);
 
+  t->b_pendencias = gtk_button_new_with_label("Pendências");
+  gtk_widget_add_css_class(t->b_pendencias, "secundario");
+  gtk_widget_add_css_class(t->b_pendencias, "botao-pendencias");
+  gtk_widget_set_valign(t->b_pendencias, GTK_ALIGN_START);
+  g_signal_connect(t->b_pendencias, "clicked", G_CALLBACK(ao_pendencias), t);
+
   gtk_box_append(GTK_BOX(topo), textos);
+  gtk_box_append(GTK_BOX(topo), t->b_pendencias);
+  atualizar_pendencias(t);
   gtk_box_append(GTK_BOX(topo), menu);
   gtk_box_append(GTK_BOX(topo), btn_importar_pdf);
   gtk_box_append(GTK_BOX(pagina), topo);
@@ -1083,10 +1055,8 @@ GtkWidget *tela_visao_criar(Estado *e)
   t->r_conf = rotulo("", 0, TRUE, FALSE);
   t->r_salas = rotulo("", 0, TRUE, FALSE);
   GtkWidget *lin[4] = {t->r_uso, t->r_ocup, t->r_conf, t->r_salas};
-  for (int i = 0; i < 4; i++)
-  {
-    if (lin[i] == t->r_conf)
-    {
+  for (int i = 0; i < 4; i++) {
+    if (lin[i] == t->r_conf) {
       GtkWidget *linha_c = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
       gtk_widget_set_hexpand(t->r_conf, TRUE);
       gtk_widget_add_css_class(t->r_conf, "resumo-linha");
@@ -1109,9 +1079,7 @@ GtkWidget *tela_visao_criar(Estado *e)
                                        GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
       gtk_revealer_set_child(GTK_REVEALER(t->revealer_conf), t->lista_conf);
       gtk_box_append(GTK_BOX(c_res), t->revealer_conf);
-    }
-    else
-    {
+    } else {
       gtk_widget_add_css_class(lin[i], "resumo-linha");
       gtk_box_append(GTK_BOX(c_res), lin[i]);
     }

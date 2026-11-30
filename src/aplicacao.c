@@ -12,6 +12,21 @@ static void definirCaminho(char destino[512], const char *caminho,
   snprintf(destino, 512, "%s", caminho ? caminho : padrao);
 }
 
+static void definir_caminho_pendencias(char destino[512],
+                                       const char *caminhoReservas) {
+  const char *separador = strrchr(caminhoReservas, '/');
+  const char *separadorWindows = strrchr(caminhoReservas, '\\');
+  if (!separador || (separadorWindows && separadorWindows > separador))
+    separador = separadorWindows;
+  size_t diretorio = separador ? (size_t)(separador - caminhoReservas + 1) : 0;
+  if (diretorio + sizeof "pendencias.csv" > 512) {
+    destino[0] = '\0';
+    return;
+  }
+  memcpy(destino, caminhoReservas, diretorio);
+  memcpy(destino + diretorio, "pendencias.csv", sizeof "pendencias.csv");
+}
+
 static int caminho_legado_txt(const char *caminhoCsv, char caminhoTxt[512]) {
   size_t tamanho = strlen(caminhoCsv);
   if (tamanho < 4 || strcmp(caminhoCsv + tamanho - 4, ".csv") != 0 ||
@@ -98,6 +113,7 @@ int aplicacao_iniciar(Aplicacao *app, const char *caminhoSalas,
   memset(app, 0, sizeof *app);
   definirCaminho(app->caminhoSalas, caminhoSalas, PERS_ARQ_SALAS);
   definirCaminho(app->caminhoReservas, caminhoReservas, PERS_ARQ_RESERVAS);
+  definir_caminho_pendencias(app->caminhoPendencias, app->caminhoReservas);
 
   PersRelatorio relatorioSalas;
   PersStatus status = carregar_salas_csv_ou_migrar_txt(
@@ -131,6 +147,12 @@ int aplicacao_iniciar(Aplicacao *app, const char *caminhoSalas,
     return 0;
   }
 
+  status = pers_carregar_pendencias(app->caminhoPendencias, &app->pendencias,
+                                    &app->quantidadePendencias, NULL);
+  if (status != PERS_OK)
+    fprintf(stderr, "Aviso: nao foi possivel carregar pendencias de %s: %s\n",
+            app->caminhoPendencias, pers_mensagem(status));
+
   if (caminhoReservas == NULL && relatorioReservas.arquivo_ausente) {
     Reserva *reservasExemplo = NULL;
     size_t quantidadeReservasExemplo = 0;
@@ -162,6 +184,7 @@ void aplicacao_finalizar(Aplicacao *app) {
     return;
   pers_liberar(app->salas);
   pers_liberar(app->reservas);
+  pers_liberar(app->pendencias);
   memset(app, 0, sizeof *app);
 }
 
@@ -397,4 +420,132 @@ int aplicacao_excluir_reserva(Aplicacao *app, int id) {
     return 0;
   }
   return 1;
+}
+
+static int mesma_pendencia(const Pendencia *a, const Pendencia *b) {
+  const Reserva *x = &a->reserva;
+  const Reserva *y = &b->reserva;
+  return strcmp(x->descricao, y->descricao) == 0 &&
+         x->horario.dia == y->horario.dia &&
+         x->horario.comeco == y->horario.comeco &&
+         x->horario.fim == y->horario.fim && datasIguais(x->data, y->data) &&
+         strcmp(a->salaPDF, b->salaPDF) == 0;
+}
+
+static int indice_pendencia(const Aplicacao *app, int id) {
+  for (size_t i = 0; i < app->quantidadePendencias; i++)
+    if (app->pendencias[i].id == id)
+      return (int)i;
+  return -1;
+}
+
+static int remover_pendencia(Aplicacao *app, size_t indice) {
+  if (!app || indice >= app->quantidadePendencias)
+    return 0;
+  size_t restante = app->quantidadePendencias - 1;
+  Pendencia *novas = restante ? malloc(restante * sizeof *novas) : NULL;
+  if (restante && !novas)
+    return 0;
+  if (indice > 0)
+    memcpy(novas, app->pendencias, indice * sizeof *novas);
+  if (indice < restante)
+    memcpy(novas + indice, app->pendencias + indice + 1,
+           (restante - indice) * sizeof *novas);
+  if (pers_salvar_pendencias(app->caminhoPendencias, novas, restante) !=
+      PERS_OK) {
+    free(novas);
+    return 0;
+  }
+  pers_liberar(app->pendencias);
+  app->pendencias = novas;
+  app->quantidadePendencias = restante;
+  return 1;
+}
+
+int aplicacao_adicionar_pendencias(Aplicacao *app, Pendencia novas[],
+                                   size_t quantidade) {
+  if (!app || (!novas && quantidade > 0))
+    return -1;
+  if (quantidade == 0)
+    return 0;
+  size_t maximo = (size_t)-1 / sizeof(Pendencia);
+  if (quantidade > maximo || app->quantidadePendencias > maximo - quantidade)
+    return -1;
+
+  size_t capacidade = app->quantidadePendencias + quantidade;
+  Pendencia *lista = malloc(capacidade * sizeof *lista);
+  if (!lista)
+    return -1;
+  if (app->quantidadePendencias)
+    memcpy(lista, app->pendencias, app->quantidadePendencias * sizeof *lista);
+
+  int proximoId = 1;
+  for (size_t i = 0; i < app->quantidadePendencias; i++)
+    if (lista[i].id >= proximoId) {
+      if (lista[i].id >= INT_MAX) {
+        free(lista);
+        return -1;
+      }
+      proximoId = lista[i].id + 1;
+    }
+
+  size_t total = app->quantidadePendencias;
+  for (size_t k = 0; k < quantidade; k++) {
+    int repetida = 0;
+    for (size_t i = 0; i < total && !repetida; i++)
+      repetida = mesma_pendencia(&lista[i], &novas[k]);
+    if (repetida)
+      continue;
+    if (proximoId == INT_MAX || total >= capacidade ||
+        total - app->quantidadePendencias >= INT_MAX) {
+      free(lista);
+      return -1;
+    }
+    lista[total] = novas[k];
+    lista[total].id = proximoId++;
+    total++;
+  }
+
+  size_t adicionadas = total - app->quantidadePendencias;
+  if (!adicionadas) {
+    free(lista);
+    return 0;
+  }
+  if (pers_salvar_pendencias(app->caminhoPendencias, lista, total) != PERS_OK) {
+    free(lista);
+    return -1;
+  }
+  pers_liberar(app->pendencias);
+  app->pendencias = lista;
+  app->quantidadePendencias = total;
+  return (int)adicionadas;
+}
+
+int aplicacao_resolver_pendencia(Aplicacao *app, int id, int idSala) {
+  if (!app || !aplicacao_buscar_sala(app, idSala))
+    return 0;
+  int indice = indice_pendencia(app, id);
+  if (indice < 0)
+    return 0;
+
+  Reserva nova = app->pendencias[indice].reserva;
+  nova.id = 0;
+  nova.idSala = idSala;
+  if (aplicacao_buscar_conflito_reserva(app, &nova, 0, NULL) != 0 ||
+      !aplicacao_salvar_reserva(app, nova))
+    return 0;
+  if (!remover_pendencia(app, (size_t)indice)) {
+    fprintf(stderr,
+            "Aviso: reserva criada, mas a pendencia %d continua na lista.\n",
+            id);
+    return -1;
+  }
+  return 1;
+}
+
+int aplicacao_descartar_pendencia(Aplicacao *app, int id) {
+  if (!app)
+    return 0;
+  int indice = indice_pendencia(app, id);
+  return indice >= 0 && remover_pendencia(app, (size_t)indice);
 }

@@ -10,6 +10,21 @@
 #define MAX_LINE 2048
 #include "../include/alocacao.h"
 
+#ifdef _WIN32
+#include <windows.h>
+/* No Windows o caminho vem do GTK em UTF-8, mas o popen comum nao entende
+ * acentos (ex.: "TURMA - HORÁRIO 2026.2.pdf"). Por isso o comando e
+ * convertido para UTF-16 e aberto com _wpopen. */
+static FILE *abrir_comando(const char *cmd) {
+  wchar_t wcmd[MAX_LINE + 64];
+  if (MultiByteToWideChar(CP_UTF8, 0, cmd, -1, wcmd, MAX_LINE + 64) == 0)
+    return NULL;
+  return _wpopen(wcmd, L"r");
+}
+#else
+static FILE *abrir_comando(const char *cmd) { return popen(cmd, "r"); }
+#endif
+
 typedef enum {
   STATE_WAIT_TURMA,
   STATE_READ_TURMA,
@@ -129,8 +144,15 @@ static void parse_prof_line(const char *line, TurmaPDF *t) {
     has_ch = true;
   }
 
+  // o '*' so marca o professor principal no relatorio
+  size_t n = strlen(buf);
+  if (n > 0 && buf[n - 1] == '*')
+    buf[n - 1] = '\0';
+
+  // ';' nao pode: e o separador dos arquivos de dados, e a reserva inteira
+  // seria recusada ao salvar. Usa " / ", como na planilha da POLI.
   if (t->professor[0] != '\0') {
-    const char *sep = has_ch ? "; " : " ";
+    const char *sep = has_ch ? " / " : " ";
     strncat(t->professor, sep, sizeof(t->professor) - strlen(t->professor) - 1);
   }
   strncat(t->professor, buf, sizeof(t->professor) - strlen(t->professor) - 1);
@@ -166,6 +188,31 @@ static bool parse_horario_line(const char *line, HorarioPDF *h) {
 
   return h->num_intervalos > 0;
 }
+
+/* Nomes de sala longos quebram em varias linhas no PDF:
+ *   TER I08 - SALA DE
+ *   DESENHO
+ *   18:50-19:40 19:40-20:30
+ * Cada linha seguinte completa o nome ate chegarem os horarios. */
+static bool continuar_horario(const char *line, HorarioPDF *h) {
+  char buf[MAX_LINE];
+  strncpy(buf, line, sizeof(buf) - 1);
+  buf[sizeof(buf) - 1] = '\0';
+
+  for (char *tok = strtok(buf, " \t"); tok; tok = strtok(NULL, " \t")) {
+    if (is_time_slot(tok)) {
+      if (h->num_intervalos < MAX_SLOTS)
+        strncpy(h->intervalos[h->num_intervalos++], tok, 15);
+    } else if (h->num_intervalos == 0) {
+      strncat(h->sala, " ", sizeof(h->sala) - strlen(h->sala) - 1);
+      strncat(h->sala, tok, sizeof(h->sala) - strlen(h->sala) - 1);
+    }
+  }
+  return h->num_intervalos > 0;
+}
+
+static bool converter_dia(const char *texto, Dia *dia);
+
 static bool
 has_pdf_extension(const char *path) // vê os últimos 4 dígitos p/ ver se é .pdf
 {
@@ -192,9 +239,16 @@ static FILE *open_document(const char *path, bool *is_pipe) {
   char escaped[MAX_LINE];
   size_t j = 0;
   for (size_t i = 0; path[i] != '\0' && j + 2 < sizeof(escaped); i++) {
+#ifdef _WIN32
+    // no Windows a barra \ faz parte do caminho e aspas nao existem em
+    // nome de arquivo, entao nada precisa ser escapado
+    if (path[i] == '"')
+      continue;
+#else
     if (path[i] == '"' || path[i] == '\\' || path[i] == '$' || path[i] == '`') {
       escaped[j++] = '\\';
     }
+#endif
     escaped[j++] = path[i];
   }
   escaped[j] = '\0';
@@ -203,7 +257,7 @@ static FILE *open_document(const char *path, bool *is_pipe) {
   snprintf(cmd, sizeof(cmd), "pdftotext -raw \"%s\" -", escaped);
 
   *is_pipe = true;
-  return popen(cmd, "r");
+  return abrir_comando(cmd);
 }
 static int horario_para_minutos(int hora, int minuto) {
   return hora * 60 + minuto;
@@ -275,6 +329,64 @@ static void normalizar_sala(const char *nome, char *saida) {
 
   saida[j] = '\0';
 }
+
+static bool codigo_sala_no_nome(const char *nome, const char *codigo) {
+  char letras[16];
+  char numeros[16];
+  size_t qtd_letras = 0, qtd_numeros = 0;
+  const char *p = codigo;
+
+  while (isalpha((unsigned char)*p) && qtd_letras < sizeof letras - 1)
+    letras[qtd_letras++] = toupper((unsigned char)*p++);
+  letras[qtd_letras] = '\0';
+  while (isdigit((unsigned char)*p) && qtd_numeros < sizeof numeros - 1)
+    numeros[qtd_numeros++] = *p++;
+  numeros[qtd_numeros] = '\0';
+  if (qtd_letras == 0 || *p != '\0')
+    return false;
+
+  for (size_t i = 0; nome[i] != '\0'; i++) {
+    if (i > 0 && isalnum((unsigned char)nome[i - 1]))
+      continue;
+
+    size_t j = 0;
+    while (j < qtd_letras && nome[i + j] != '\0' &&
+           toupper((unsigned char)nome[i + j]) == letras[j])
+      j++;
+    if (j != qtd_letras)
+      continue;
+
+    const char *sufixo = nome + i + qtd_letras;
+    if (qtd_numeros == 0) {
+      if (!isalnum((unsigned char)*sufixo))
+        return true;
+      continue;
+    }
+
+    if (isalpha((unsigned char)*sufixo))
+      continue;
+    while (*sufixo == '-' || isspace((unsigned char)*sufixo))
+      sufixo++;
+
+    const char *inicio_numero = sufixo;
+    while (isdigit((unsigned char)*sufixo))
+      sufixo++;
+    if (sufixo == inicio_numero || isalnum((unsigned char)*sufixo))
+      continue;
+
+    while (*inicio_numero == '0')
+      inicio_numero++;
+    const char *numero_sistema = numeros;
+    while (*numero_sistema == '0')
+      numero_sistema++;
+    size_t tamanho_pdf = (size_t)(sufixo - inicio_numero);
+    if (strlen(numero_sistema) == tamanho_pdf &&
+        strncmp(inicio_numero, numero_sistema, tamanho_pdf) == 0)
+      return true;
+  }
+  return false;
+}
+
 static bool buscar_id_sala(const Aplicacao *app, const char *nome,
                            int *idSala) {
   if (!app || !nome || !idSala)
@@ -298,7 +410,55 @@ static bool buscar_id_sala(const Aplicacao *app, const char *nome,
       encontrou = true;
     }
   }
+  if (encontrou)
+    return true;
 
+  // Alguns relatorios incluem o codigo do laboratorio depois de outro codigo
+  // ou de uma descricao, por exemplo "G03-LIP 7" e "...-LMC".
+  for (size_t i = 0; i < app->quantidadeSalas; i++) {
+    normalizar_sala(app->salas[i].nome, nomeSistema);
+    if (codigo_sala_no_nome(nome, nomeSistema)) {
+      if (encontrou)
+        return false;
+      *idSala = app->salas[i].id;
+      encontrou = true;
+    }
+  }
+  if (encontrou)
+    return true;
+
+  // O relatorio as vezes traz a sala com descricao: "I08 - SALA DE DESENHO",
+  // "K08-LABORATORIO DE SEGURANCA". Tenta so o codigo do comeco (letras e
+  // numeros: I08, K08) e compara com as salas cadastradas.
+  char codigo[16];
+  int j = 0, letras = 0, numeros = 0;
+  for (int i = 0; nome[i] != '\0' && j < 15; i++) {
+    unsigned char c = nome[i];
+    if (isalpha(c) && numeros == 0) {
+      codigo[j++] = toupper(c);
+      letras++;
+    } else if (isdigit(c) && letras > 0) {
+      codigo[j++] = c;
+      numeros++;
+    } else if (c == '-' && numeros == 0) {
+      continue; // "I-08 ..." tambem vale
+    } else {
+      break;
+    }
+  }
+  codigo[j] = '\0';
+  if (letras == 0 || numeros == 0 || strcmp(codigo, nomePDF) == 0)
+    return false;
+
+  for (size_t i = 0; i < app->quantidadeSalas; i++) {
+    normalizar_sala(app->salas[i].nome, nomeSistema);
+    if (strcmp(codigo, nomeSistema) == 0) {
+      if (encontrou)
+        return false; // ambiguo: melhor deixar de fora
+      *idSala = app->salas[i].id;
+      encontrou = true;
+    }
+  }
   return encontrou;
 }
 
@@ -325,6 +485,20 @@ static Data primeira_data_do_dia(Data inicio, Dia dia) {
   return inicio;
 }
 
+// Copia no maximo 'max' bytes de 'origem' sem cortar uma letra acentuada
+// no meio (em UTF-8, letras como "Ã" ocupam 2 bytes).
+static void copiar_sem_cortar(char *destino, const char *origem, size_t max) {
+  size_t n = strlen(origem);
+  if (n > max) {
+    n = max;
+    // volta enquanto o byte seguinte for continuacao de uma letra (10xxxxxx)
+    while (n > 0 && ((unsigned char)origem[n] & 0xC0) == 0x80)
+      n--;
+  }
+  memcpy(destino, origem, n);
+  destino[n] = '\0';
+}
+
 static Reserva criar_reserva(const TurmaPDF *turma, int idSala, Dia dia,
                              int inicio, int fim, Data dataInicio,
                              Data dataFim) {
@@ -341,11 +515,16 @@ static Reserva criar_reserva(const TurmaPDF *turma, int idSala, Dia dia,
   r.horario.comeco = inicio;
   r.horario.fim = fim;
 
-  snprintf(r.descricao, sizeof(r.descricao), // snprintf ao invés de imprimir no
-                                             // terminal, escreve em uma string
-           "%.31s - %.15s", turma->componente, turma->turma);
+  // Descricao: "COMPONENTE - TURMA". A turma sempre aparece inteira; o nome
+  // da disciplina usa todo o espaco que sobrar.
+  char turmaTxt[16];
+  copiar_sem_cortar(turmaTxt, turma->turma, 15);
+  size_t espaco = sizeof(r.descricao) - 1 - strlen(turmaTxt) - 3;
+  copiar_sem_cortar(r.descricao, turma->componente, espaco);
+  strcat(r.descricao, " - "); // sempre cabe: o espaco ja foi descontado
+  strcat(r.descricao, turmaTxt);
 
-  snprintf(r.responsavel, sizeof(r.responsavel), "%.79s", turma->professor);
+  copiar_sem_cortar(r.responsavel, turma->professor, sizeof(r.responsavel) - 1);
 
   return r;
 }
@@ -377,6 +556,8 @@ int lerPDF(const char *caminho, TurmaPDF **resultado, size_t *quantidade) {
   TurmaPDF current;
   memset(&current, 0, sizeof(TurmaPDF));
   bool has_current = false;
+  HorarioPDF pendente; // horario com nome de sala ainda incompleto
+  bool tem_pendente = false;
 
   char line[MAX_LINE];
   while (fgets(line, sizeof(line), in)) {
@@ -412,6 +593,7 @@ int lerPDF(const char *caminho, TurmaPDF **resultado, size_t *quantidade) {
       }
       memset(&current, 0, sizeof(TurmaPDF));
       has_current = true;
+      tem_pendente = false;
       state = STATE_READ_TURMA;
       continue;
     }
@@ -440,9 +622,25 @@ int lerPDF(const char *caminho, TurmaPDF **resultado, size_t *quantidade) {
       break;
 
     case STATE_READ_HORARIOS: {
-      HorarioPDF h;
-      if (parse_horario_line(line, &h) && current.num_horarios < MAX_DIAS) {
-        current.horarios[current.num_horarios++] = h;
+      char primeira[16] = "";
+      Dia dia;
+      sscanf(line, "%15s", primeira);
+
+      if (converter_dia(primeira, &dia)) {
+        // linha que comeca com o dia: horario novo
+        HorarioPDF h;
+        if (parse_horario_line(line, &h)) {
+          if (current.num_horarios < MAX_DIAS)
+            current.horarios[current.num_horarios++] = h;
+          tem_pendente = false;
+        } else {
+          pendente = h; // o nome da sala continua na proxima linha
+          tem_pendente = true;
+        }
+      } else if (tem_pendente && continuar_horario(line, &pendente)) {
+        if (current.num_horarios < MAX_DIAS)
+          current.horarios[current.num_horarios++] = pendente;
+        tem_pendente = false;
       }
       break;
     }
@@ -478,12 +676,14 @@ int lerPDF(const char *caminho, TurmaPDF **resultado, size_t *quantidade) {
 
   if (erro_leitura || status != 0) {
     free(turmas);
-    return 0;
+    // Se o PDF passou pelo pdftotext e deu erro, o problema e a leitura do
+    // PDF (por exemplo, o pdftotext nao esta instalado), e nao o formato.
+    return is_pipe ? LEITOR_SEM_PDF : LEITOR_ERRO;
   }
 
   if (count == 0) {
     free(turmas);
-    return 0;
+    return LEITOR_ERRO;
   }
   *resultado = turmas;
   *quantidade = count;
@@ -491,15 +691,34 @@ int lerPDF(const char *caminho, TurmaPDF **resultado, size_t *quantidade) {
   return 1;
 }
 
+// Aula que nao achou sala: vira pendencia com o nome que veio no PDF
+static void guardar_pendencia(Pendencia *lista, size_t *n, Reserva aula,
+                              const char *salaPDF) {
+  Pendencia *p = &lista[(*n)++];
+  memset(p, 0, sizeof *p);
+  p->motivo = salaPDF[0] != '\0' ? PEND_SEM_SALA : PEND_SALA_VAZIA;
+  aula.idSala = 0;
+  p->reserva = aula;
+  copiar_sem_cortar(p->salaPDF, salaPDF, sizeof p->salaPDF);
+}
+
 int converter_turmas_reservas(const Aplicacao *app, const TurmaPDF *turmas,
                               size_t quantidadeTurmas, Data dataInicio,
                               Data dataFim, Reserva **resultado,
-                              size_t *quantidadeReservas) {
+                              size_t *quantidadeReservas, size_t *ignorados,
+                              Pendencia **pendencias,
+                              size_t *quantidadePendencias) {
   if (!app || !turmas || !resultado || !quantidadeReservas)
     return 0;
 
   *resultado = NULL;
   *quantidadeReservas = 0;
+  if (ignorados)
+    *ignorados = 0;
+  if (pendencias)
+    *pendencias = NULL;
+  if (quantidadePendencias)
+    *quantidadePendencias = 0;
 
   size_t total = 0;
 
@@ -514,11 +733,15 @@ int converter_turmas_reservas(const Aplicacao *app, const TurmaPDF *turmas,
     return 0;
 
   Reserva *reservas = calloc(total, sizeof(Reserva));
+  Pendencia *semSala = calloc(total, sizeof(Pendencia));
 
-  if (reservas == NULL)
+  if (reservas == NULL || semSala == NULL) {
+    free(reservas);
+    free(semSala);
     return 0;
+  }
 
-  size_t count = 0;
+  size_t count = 0, countSemSala = 0;
 
   for (size_t i = 0; i < quantidadeTurmas; i++) {
     const TurmaPDF *t = &turmas[i];
@@ -527,50 +750,77 @@ int converter_turmas_reservas(const Aplicacao *app, const TurmaPDF *turmas,
       const HorarioPDF *h = &t->horarios[j];
 
       Dia dia;
-      int idSala;
+      int idSala = 0;
 
-      if (!converter_dia(h->dia, &dia) ||
-          !buscar_id_sala(app, h->sala, &idSala)) {
-        fprintf(stderr, "Dia ou sala invalida: %s | %s\n", h->dia, h->sala);
+      // Dia invalido: pula so este horario
+      if (!converter_dia(h->dia, &dia)) {
+        fprintf(stderr, "Ignorado (dia invalido): %s | %s\n", t->componente,
+                h->dia);
+        if (ignorados)
+          (*ignorados)++;
+        continue;
+      }
+      // Sala nao cadastrada (ou sem sala no PDF): a aula vira pendencia
+      bool temSala = buscar_id_sala(app, h->sala, &idSala);
 
-        free(reservas);
-        return 0;
+      // Primeiro confere todos os intervalos; se algum estiver errado,
+      // pula o horario inteiro
+      bool intervalos_ok = h->num_intervalos > 0;
+      int ultimoFim = -1;
+      for (int k = 0; k < h->num_intervalos && intervalos_ok; k++) {
+        int inicio, fim;
+        if (!converter_intervalo(h->intervalos[k], &inicio, &fim) ||
+            inicio < ultimoFim)
+          intervalos_ok = false;
+        else
+          ultimoFim = fim;
+      }
+      if (!intervalos_ok) {
+        fprintf(stderr, "Ignorado (horario invalido): %s | %s\n", t->componente,
+                h->dia);
+        if (ignorados)
+          (*ignorados)++;
+        continue;
       }
 
+      // Junta intervalos seguidos (07:10-08:00 + 08:00-08:50) num bloco so
       int inicioBloco, fimBloco;
-
-      if (h->num_intervalos <= 0 ||
-          !converter_intervalo(h->intervalos[0], &inicioBloco, &fimBloco)) {
-        free(reservas);
-        return 0;
-      }
+      converter_intervalo(h->intervalos[0], &inicioBloco, &fimBloco);
 
       for (int k = 1; k < h->num_intervalos; k++) {
         int inicio, fim;
-
-        if (!converter_intervalo(h->intervalos[k], &inicio, &fim)) {
-          free(reservas);
-          return 0;
-        }
+        converter_intervalo(h->intervalos[k], &inicio, &fim);
 
         if (inicio == fimBloco) {
           fimBloco = fim;
-        } else if (inicio > fimBloco) {
-          reservas[count++] = criar_reserva(t, idSala, dia, inicioBloco,
-                                            fimBloco, dataInicio, dataFim);
-
+        } else {
+          Reserva aula = criar_reserva(t, idSala, dia, inicioBloco, fimBloco,
+                                       dataInicio, dataFim);
+          if (temSala)
+            reservas[count++] = aula;
+          else
+            guardar_pendencia(semSala, &countSemSala, aula, h->sala);
           inicioBloco = inicio;
           fimBloco = fim;
-        } else {
-          fprintf(stderr, "Intervalos sobrepostos ou fora de ordem.\n");
-          free(reservas);
-          return 0;
         }
       }
 
-      reservas[count++] = criar_reserva(t, idSala, dia, inicioBloco, fimBloco,
-                                        dataInicio, dataFim);
+      Reserva aula = criar_reserva(t, idSala, dia, inicioBloco, fimBloco,
+                                   dataInicio, dataFim);
+      if (temSala)
+        reservas[count++] = aula;
+      else
+        guardar_pendencia(semSala, &countSemSala, aula, h->sala);
     }
+  }
+
+  if (ignorados)
+    *ignorados += countSemSala;
+  if (pendencias && quantidadePendencias) {
+    *pendencias = semSala;
+    *quantidadePendencias = countSemSala;
+  } else {
+    free(semSala);
   }
 
   *resultado = reservas;
@@ -590,36 +840,51 @@ static bool reservas_iguais(Reserva a, Reserva b) {
 }
 
 int importarPDF(Aplicacao *app, const char *caminho, Data inicio, Data fim,
-                size_t *importadas, size_t *duplicadas) {
-  if (!app || !caminho || !importadas || !duplicadas)
-    return 0;
+                ResumoImportacao *resumo) {
+  if (!app || !caminho || !resumo)
+    return LEITOR_ERRO;
 
-  *importadas = 0;
-  *duplicadas = 0;
+  memset(resumo, 0, sizeof *resumo);
 
   TurmaPDF *turmas = NULL;
   size_t quantidadeTurmas = 0;
 
   Reserva *reservas = NULL;
   size_t quantidadeReservas = 0;
+  Pendencia *pendencias = NULL;
+  size_t quantidadePendencias = 0;
 
-  if (!lerPDF(caminho, &turmas, &quantidadeTurmas))
-    return 0;
+  int lido = lerPDF(caminho, &turmas, &quantidadeTurmas);
+  if (lido != LEITOR_OK)
+    return lido; // LEITOR_ERRO ou LEITOR_SEM_PDF
 
   int sucesso = converter_turmas_reservas(app, turmas, quantidadeTurmas, inicio,
-                                          fim, &reservas, &quantidadeReservas);
+                                          fim, &reservas, &quantidadeReservas,
+                                          &resumo->semSala, &pendencias,
+                                          &quantidadePendencias);
 
   free(turmas);
 
   if (!sucesso)
-    return 0;
+    return LEITOR_ERRO;
+
+  // os conflitos tambem viram pendencia; cabe uma por reserva lida
+  Pendencia *todas =
+      realloc(pendencias,
+              (quantidadePendencias + quantidadeReservas + 1) * sizeof *todas);
+  if (todas == NULL) {
+    free(pendencias);
+    free(reservas);
+    return LEITOR_ERRO;
+  }
+  pendencias = todas;
 
   size_t validas = 0;
 
   for (size_t i = 0; i < quantidadeReservas; i++) {
     Reserva nova = reservas[i];
     bool duplicada = false;
-    bool conflito = false;
+    const Reserva *conflito = NULL; // com quem bateu
 
     // Compara com reservas existentes
     for (size_t j = 0; j < app->quantidadeReservas; j++) {
@@ -628,27 +893,33 @@ int importarPDF(Aplicacao *app, const char *caminho, Data inicio, Data fim,
       if (reservas_iguais(nova, existente))
         duplicada = true;
       else if (reservasConflitam(nova, existente))
-        conflito = true;
+        conflito = &app->reservas[j];
     }
 
-    // Compara com outras reservas do mesmo PDF
+    // Compara com outras reservas do mesmo PDF que ja entraram
     for (size_t j = 0; j < validas; j++) {
       if (reservas_iguais(nova, reservas[j]))
         duplicada = true;
       else if (reservasConflitam(nova, reservas[j]))
-        conflito = true;
-    }
-
-    if (conflito) {
-      fprintf(stderr, "Conflito: %s | Sala ID: %d\n", nova.descricao,
-              nova.idSala);
-
-      free(reservas);
-      return 0;
+        conflito = &reservas[j];
     }
 
     if (duplicada) {
-      (*duplicadas)++;
+      resumo->duplicadas++;
+      continue;
+    }
+
+    // Conflito: pula so esta reserva, guarda como pendencia e continua
+    if (conflito) {
+      Pendencia *p = &pendencias[quantidadePendencias++];
+      Sala *sala = aplicacao_buscar_sala(app, nova.idSala);
+      memset(p, 0, sizeof *p);
+      p->motivo = PEND_CONFLITO;
+      p->reserva = nova;
+      copiar_sem_cortar(p->salaPDF, sala ? sala->nome : "", sizeof p->salaPDF);
+      snprintf(p->detalhe, sizeof p->detalhe, "%s já tem %s",
+               sala ? sala->nome : "A sala", conflito->descricao);
+      resumo->conflitos++;
       continue;
     }
 
@@ -658,13 +929,26 @@ int importarPDF(Aplicacao *app, const char *caminho, Data inicio, Data fim,
   if (validas > 0) {
     if (!aplicacao_salvar_reservas(app, reservas, validas)) {
       free(reservas);
-      return 0;
+      free(pendencias);
+      // o arquivo foi lido; o problema foi gravar (nao e "formato invalido")
+      return LEITOR_ERRO_SALVAR;
     }
   }
 
-  *importadas = validas;
+  resumo->importadas = validas;
+
+  // guarda o que ficou de fora para resolver depois (sem repetir)
+  int guardadas =
+      aplicacao_adicionar_pendencias(app, pendencias, quantidadePendencias);
+  if (guardadas < 0) {
+    free(reservas);
+    free(pendencias);
+    return LEITOR_ERRO_PENDENCIAS;
+  }
+  resumo->pendentes = guardadas > 0 ? (size_t)guardadas : 0;
 
   free(reservas);
+  free(pendencias);
 
-  return 1;
+  return LEITOR_OK;
 }

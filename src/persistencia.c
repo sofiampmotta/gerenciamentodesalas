@@ -32,6 +32,7 @@
 #define CAB_SALAS_LEGADO "#POLI-SALAS;SALAS;v1"
 #define CAB_RESERVAS "#POLI-SALAS;RESERVAS;v3"
 #define CAB_RESERVAS_LEGADO "#POLI-SALAS;RESERVAS;v2"
+#define CAB_PENDENCIAS "#POLI-SALAS;PENDENCIAS;v1"
 #define SEPARADOR ';'
 #define LINHA_MAX 1024
 // id;nome;capacidade;acessivel;projetor;televisao;computadores;local
@@ -39,6 +40,7 @@
 // id;id_sala;atividade;recorrente;data_inicio;fim_recorrencia;dia;inicio;fim;descricao;responsavel
 #define CAMPOS_RESERVA 11
 #define CAMPOS_RESERVA_V2 10
+#define CAMPOS_PENDENCIA 14
 #define CAMPOS_MAX 16
 #define MINUTOS_MAX 1439 // 23:59
 #define DATA_REFERENCIA_LEGADA 20261113
@@ -48,6 +50,8 @@ static const char *const NOMES_ATIVIDADE[] = {"AULA", "MONITORIA", "EXTENSAO",
                                               "EVENTO", "OUTRO"};
 static const char *const NOMES_DIA[] = {"SEG", "TER", "QUA", "QUI",
                                         "SEX", "SAB", "DOM"};
+static const char *const NOMES_MOTIVO[] = {"CONFLITO", "SEM_SALA",
+                                           "SALA_VAZIA"};
 
 #define QTD_ATIVIDADES                                                         \
   ((int)(sizeof NOMES_ATIVIDADE / sizeof NOMES_ATIVIDADE[0]))
@@ -141,8 +145,7 @@ static int reserva_valida(const Reserva *r) {
 
     int fim = r->dataFim.ano * 10000 + r->dataFim.mes * 100 + r->dataFim.dia;
 
-    if (fim < inicio || r->dataFim.dia != 31 || r->dataFim.mes != 12 ||
-        r->dataFim.ano != r->data.ano || diaDaSemana(r->data) != r->horario.dia)
+    if (fim < inicio || diaDaSemana(r->data) != r->horario.dia)
       return 0;
   } else if (!data_valida(&r->data) || !data_vazia(&r->dataFim)) {
     return 0;
@@ -158,6 +161,32 @@ static int reserva_valida(const Reserva *r) {
          texto_valido(r->responsavel, sizeof r->responsavel, 0);
 }
 
+static int pendencia_valida(const Pendencia *p) {
+  const Reserva *r = &p->reserva;
+  if (p->id <= 0 || (int)p->motivo < 0 ||
+      (int)p->motivo >= QTD_MOTIVOS_PENDENCIA || r->idSala < 0)
+    return 0;
+  if ((int)r->atividade < 0 || (int)r->atividade >= QTD_ATIVIDADES ||
+      (int)r->horario.dia < 0 || (int)r->horario.dia >= QTD_DIAS ||
+      !bool_valido(r->isRecorrente))
+    return 0;
+  if (r->isRecorrente) {
+    if (!data_valida(&r->data) || !data_valida(&r->dataFim) ||
+        r->dataFim.ano * 10000 + r->dataFim.mes * 100 + r->dataFim.dia <
+            r->data.ano * 10000 + r->data.mes * 100 + r->data.dia ||
+        diaDaSemana(r->data) != r->horario.dia)
+      return 0;
+  } else if (!data_valida(&r->data) || !data_vazia(&r->dataFim)) {
+    return 0;
+  }
+  return r->horario.comeco >= 0 && r->horario.fim <= MINUTOS_MAX &&
+         r->horario.fim > r->horario.comeco &&
+         texto_valido(r->descricao, sizeof r->descricao, 0) &&
+         texto_valido(r->responsavel, sizeof r->responsavel, 0) &&
+         texto_valido(p->salaPDF, sizeof p->salaPDF, 1) &&
+         texto_valido(p->detalhe, sizeof p->detalhe, 1);
+}
+
 // Duas salas nao podem ter o mesmo id nem o mesmo nome
 static int salas_duplicadas(const void *x, const void *y) {
   const Sala *a = x, *b = y;
@@ -167,6 +196,11 @@ static int salas_duplicadas(const void *x, const void *y) {
 // Duas reservas nao podem ter o mesmo id
 static int reservas_duplicadas(const void *x, const void *y) {
   const Reserva *a = x, *b = y;
+  return a->id == b->id;
+}
+
+static int pendencias_duplicadas(const void *x, const void *y) {
+  const Pendencia *a = x, *b = y;
   return a->id == b->id;
 }
 
@@ -375,6 +409,36 @@ static int ler_reserva(char **c, int n, void *destino) {
   return reserva_valida(r);
 }
 
+static int ler_pendencia(char **c, int n, void *destino) {
+  Pendencia *p = destino;
+  Reserva *r = &p->reserva;
+  int motivo, atividade, dia;
+  if (n != CAMPOS_PENDENCIA)
+    return 0;
+  memset(p, 0, sizeof *p);
+
+  if (!ler_inteiro(c[0], 1, INT_MAX, &p->id))
+    return 0;
+  motivo = ler_nome(c[1], NOMES_MOTIVO, QTD_MOTIVOS_PENDENCIA);
+  atividade = ler_nome(c[5], NOMES_ATIVIDADE, QTD_ATIVIDADES);
+  dia = ler_nome(c[9], NOMES_DIA, QTD_DIAS);
+  if (motivo < 0 || atividade < 0 || dia < 0)
+    return 0;
+
+  p->motivo = (MotivoPendencia)motivo;
+  r->atividade = (Atividade)atividade;
+  r->horario.dia = (Dia)dia;
+  return copiar_texto(p->salaPDF, sizeof p->salaPDF, c[2]) &&
+         copiar_texto(p->detalhe, sizeof p->detalhe, c[3]) &&
+         ler_inteiro(c[4], 0, INT_MAX, &r->idSala) &&
+         ler_bool(c[6], &r->isRecorrente) && ler_data(c[7], &r->data) &&
+         ler_data(c[8], &r->dataFim) && ler_hora(c[10], &r->horario.comeco) &&
+         ler_hora(c[11], &r->horario.fim) &&
+         copiar_texto(r->descricao, sizeof r->descricao, c[12]) &&
+         copiar_texto(r->responsavel, sizeof r->responsavel, c[13]) &&
+         pendencia_valida(p);
+}
+
 // ---- Carregar (serve para salas e reservas) ----
 
 typedef int (*LerRegistroFn)(char **campos, int n, void *destino);
@@ -531,6 +595,24 @@ static int escrever_reserva(FILE *f, const void *x) {
       r->horario.fim / 60, r->horario.fim % 60, r->descricao, r->responsavel);
 }
 
+static int escrever_pendencia(FILE *f, const void *x) {
+  const Pendencia *p = x;
+  const Reserva *r = &p->reserva;
+  char data[16] = "", dataFim[16] = "";
+  if (!data_vazia(&r->data))
+    snprintf(data, sizeof data, "%04d-%02d-%02d", r->data.ano, r->data.mes,
+             r->data.dia);
+  if (!data_vazia(&r->dataFim))
+    snprintf(dataFim, sizeof dataFim, "%04d-%02d-%02d", r->dataFim.ano,
+             r->dataFim.mes, r->dataFim.dia);
+  return fprintf(
+      f, "%d;%s;%s;%s;%d;%s;%d;%s;%s;%s;%02d:%02d;%02d:%02d;%s;%s\n", p->id,
+      NOMES_MOTIVO[p->motivo], p->salaPDF, p->detalhe, r->idSala,
+      NOMES_ATIVIDADE[r->atividade], r->isRecorrente ? 1 : 0, data, dataFim,
+      NOMES_DIA[r->horario.dia], r->horario.comeco / 60, r->horario.comeco % 60,
+      r->horario.fim / 60, r->horario.fim % 60, r->descricao, r->responsavel);
+}
+
 // Obriga os dados a irem para o disco agora
 static int sincronizar_disco(FILE *f) {
 #ifdef _WIN32
@@ -646,6 +728,7 @@ static int vetor_valido(const void *dados, size_t n, size_t tam,
 
 static int sala_valida_v(const void *r) { return sala_valida(r); }
 static int reserva_valida_v(const void *r) { return reserva_valida(r); }
+static int pendencia_valida_v(const void *p) { return pendencia_valida(p); }
 
 // ---- Funcoes do persistencia.h ----
 
@@ -676,6 +759,21 @@ PersStatus pers_carregar_reservas(const char *caminho, Reserva **v, size_t *n,
                                   PersRelatorio *rel) {
   return carregar(caminho, CAB_RESERVAS, CAB_RESERVAS_LEGADO, sizeof(Reserva),
                   ler_reserva, reservas_duplicadas, (void **)v, n, rel);
+}
+
+PersStatus pers_salvar_pendencias(const char *caminho, const Pendencia *v,
+                                  size_t n) {
+  if (caminho == NULL || (v == NULL && n > 0))
+    return PERS_ERRO_PARAMETRO;
+  if (!vetor_valido(v, n, sizeof *v, pendencia_valida_v, pendencias_duplicadas))
+    return PERS_ERRO_DADO_INVALIDO;
+  return gravar(caminho, CAB_PENDENCIAS, v, n, sizeof *v, escrever_pendencia);
+}
+
+PersStatus pers_carregar_pendencias(const char *caminho, Pendencia **v,
+                                    size_t *n, PersRelatorio *rel) {
+  return carregar(caminho, CAB_PENDENCIAS, NULL, sizeof(Pendencia),
+                  ler_pendencia, pendencias_duplicadas, (void **)v, n, rel);
 }
 
 void pers_liberar(void *vetor) { free(vetor); }

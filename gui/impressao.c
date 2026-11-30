@@ -23,8 +23,8 @@ static int data_semana(int base, int indice) {
   g_date_subtract_days(data, atraso);
   g_date_add_days(data, indice);
 
-  int resultado = g_date_get_year(data) * 10000 +
-                  g_date_get_month(data) * 100 + g_date_get_day(data);
+  int resultado = g_date_get_year(data) * 10000 + g_date_get_month(data) * 100 +
+                  g_date_get_day(data);
   g_date_free(data);
   return resultado;
 }
@@ -34,8 +34,7 @@ static char *caminho_com_extensao(const char *caminho) {
     return NULL;
 
   size_t tamanho = strlen(caminho);
-  if (tamanho >= 4 &&
-      g_ascii_strcasecmp(caminho + tamanho - 4, ".pdf") == 0)
+  if (tamanho >= 4 && g_ascii_strcasecmp(caminho + tamanho - 4, ".pdf") == 0)
     return g_strdup(caminho);
 
   return g_strconcat(caminho, ".pdf", NULL);
@@ -45,8 +44,8 @@ static void nome_seguro(const char *nome, char *saida, size_t tamanho) {
   g_strlcpy(saida, nome, tamanho);
   for (char *p = saida; *p; p++) {
     unsigned char c = (unsigned char)*p;
-    if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
-        c == '"' || c == '<' || c == '>' || c == '|')
+    if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' ||
+        c == '<' || c == '>' || c == '|')
       *p = '-';
   }
   g_strstrip(saida);
@@ -89,8 +88,8 @@ static int montar_aulas(const ImpressaoPedido *pedido, AulaPDF aulas[],
         continue;
       if (pedido->somente_aulas && strcmp(reserva->tipo, "Aula") != 0)
         continue;
-      if (pedido->tipo == IMP_AMBIENTES &&
-          pedido->sala[0] && strcmp(reserva->sala, pedido->sala) != 0)
+      if (pedido->tipo == IMP_AMBIENTES && pedido->sala[0] &&
+          strcmp(reserva->sala, pedido->sala) != 0)
         continue;
       if (pedido->tipo == IMP_PROFESSORES)
         continue;
@@ -100,10 +99,8 @@ static int montar_aulas(const ImpressaoPedido *pedido, AulaPDF aulas[],
       aula->dia = dia;
       aula->ini = reserva->ini;
       aula->fim = reserva->fim;
-      g_strlcpy(aula->disciplina, reserva->atividade,
-                sizeof aula->disciplina);
-      g_strlcpy(aula->professor, reserva->responsavel,
-                sizeof aula->professor);
+      g_strlcpy(aula->disciplina, reserva->atividade, sizeof aula->disciplina);
+      g_strlcpy(aula->professor, reserva->responsavel, sizeof aula->professor);
       g_strlcpy(aula->sala, reserva->sala, sizeof aula->sala);
     }
   }
@@ -135,8 +132,7 @@ static int montar_aulas_professor(const ImpressaoPedido *pedido,
       aula->dia = dia;
       aula->ini = reserva->ini;
       aula->fim = reserva->fim;
-      g_strlcpy(aula->disciplina, reserva->atividade,
-                sizeof aula->disciplina);
+      g_strlcpy(aula->disciplina, reserva->atividade, sizeof aula->disciplina);
       g_strlcpy(aula->professor, professor, sizeof aula->professor);
       g_strlcpy(aula->sala, reserva->sala, sizeof aula->sala);
     }
@@ -158,8 +154,7 @@ static void ao_selecionar_arquivo(GtkNativeDialog *dialog, int resposta,
   ImpressaoPendente *pendente = dados;
 
   if (resposta == GTK_RESPONSE_ACCEPT) {
-    GFile *arquivo =
-        gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
+    GFile *arquivo = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
     char *caminho = arquivo ? g_file_get_path(arquivo) : NULL;
 
     if (!caminho) {
@@ -172,8 +167,7 @@ static void ao_selecionar_arquivo(GtkNativeDialog *dialog, int resposta,
 
       if (pendente->pedido.tipo == IMP_AMBIENTES) {
         AulaPDF aulas[IMP_MAX_AULAS];
-        int quantidade = montar_aulas(&pendente->pedido, aulas,
-                                      IMP_MAX_AULAS);
+        int quantidade = montar_aulas(&pendente->pedido, aulas, IMP_MAX_AULAS);
         int resultado =
             pdf_quadro_por_dia(aulas, quantidade, periodo, NULL, destino);
         if (resultado == PDF_OK)
@@ -209,20 +203,19 @@ static void ao_selecionar_arquivo(GtkNativeDialog *dialog, int resposta,
           char nome_base[128];
           const char *nome_extensao = strrchr(destino, G_DIR_SEPARATOR);
           nome_extensao = nome_extensao ? nome_extensao + 1 : destino;
-          size_t base_tamanho =
-              strlen(nome_extensao) >= 4 ? strlen(nome_extensao) - 4
-                                         : strlen(nome_extensao);
+          size_t base_tamanho = strlen(nome_extensao) >= 4
+                                    ? strlen(nome_extensao) - 4
+                                    : strlen(nome_extensao);
           g_strlcpy(nome_base, nome_extensao,
-                    base_tamanho + 1 < sizeof nome_base
-                        ? base_tamanho + 1
-                        : sizeof nome_base);
+                    base_tamanho + 1 < sizeof nome_base ? base_tamanho + 1
+                                                        : sizeof nome_base);
 
-          char *arquivo_prof = g_strdup_printf(
-              "%s%c%s-%s.pdf", diretorio, G_DIR_SEPARATOR, nome_base,
-              nome_seguro_prof);
-          int resultado = pdf_horario_professor(
-              aulas, quantidade, pendente->pedido.professores[i], periodo,
-              NULL, arquivo_prof);
+          char *arquivo_prof =
+              g_strdup_printf("%s%c%s-%s.pdf", diretorio, G_DIR_SEPARATOR,
+                              nome_base, nome_seguro_prof);
+          int resultado = pdf_horario_professor(aulas, quantidade,
+                                                pendente->pedido.professores[i],
+                                                periodo, NULL, arquivo_prof);
           if (resultado == PDF_OK)
             gerados++;
           g_free(arquivo_prof);
@@ -268,8 +261,8 @@ int impressao_gerar(Estado *e, const ImpressaoPedido *p) {
     dias += p->dia[i] ? 1 : 0;
 
   if (p->tipo == IMP_AMBIENTES) {
-    acao_log("imprimir_ambientes semana:%d dias:%d sala:%s", p->data_base,
-             dias, p->sala[0] ? p->sala : "(todas)");
+    acao_log("imprimir_ambientes semana:%d dias:%d sala:%s", p->data_base, dias,
+             p->sala[0] ? p->sala : "(todas)");
   } else {
     acao_log("imprimir_professores semana:%d profs:%d", p->data_base,
              p->n_professores);

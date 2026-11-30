@@ -420,9 +420,11 @@ static void test_recorrencia_v3(void) {
                           "3;1;AULA;1;2026-11-17;2026-12-31;SEG;07:10;08:50;"
                           "QUÍMICA (EM);Prof. A\n");
   CHECK(pers_carregar_reservas(ARQ_RES, &r, &n, &rel) == PERS_OK);
-  CHECK(n == 1 && rel.linhas_invalidas == 2);
-  CHECK(r != NULL && r[0].id == 2 && r[0].data.dia == 16 &&
-        r[0].dataFim.dia == 31);
+  CHECK(n == 2 && rel.linhas_invalidas == 1);
+  CHECK(r != NULL && r[0].id == 1 && r[0].dataFim.ano == 2027 &&
+        r[0].dataFim.mes == 1 && r[0].dataFim.dia == 1);
+  CHECK(r != NULL && r[1].id == 2 && r[1].data.dia == 16 &&
+        r[1].dataFim.dia == 31);
   pers_liberar(r);
   limpar(ARQ_RES);
 }
@@ -431,10 +433,12 @@ static void test_servico_aplicacao(void) {
   Aplicacao app;
   Sala novaSala = sala(0, "Sala serviço");
   Reserva semanal = aula(0, 0, SEG, H(14, 0), H(16, 0));
+  Pendencia pendencia = {0};
   Reserva pontual = {0}, conflito;
 
   limpar(ARQ_SAL);
   limpar(ARQ_RES);
+  limpar("pendencias.csv");
   memset(&app, 0, sizeof app);
   if (!aplicacao_iniciar(&app, ARQ_SAL, ARQ_RES)) {
     CHECK(0);
@@ -461,9 +465,20 @@ static void test_servico_aplicacao(void) {
   pontual.data = (Data){4, 1, 2027};
   CHECK(aplicacao_buscar_conflito_reserva(&app, &pontual, 0, NULL) == 0);
 
+  pendencia.motivo = PEND_SEM_SALA;
+  pendencia.reserva = aula(0, 0, TER, H(9, 0), H(10, 0));
+  strcpy(pendencia.salaPDF, "Sala desconhecida");
+  CHECK(aplicacao_adicionar_pendencias(&app, &pendencia, 1) == 1);
+  strcpy(app.caminhoPendencias, "pasta_que_nao_existe/pendencias.csv");
+  CHECK(aplicacao_resolver_pendencia(&app, app.pendencias[0].id, novaSala.id) ==
+        -1);
+  CHECK(app.quantidadeReservas == 2 && app.quantidadePendencias == 1);
+  CHECK(app.reservas[1].id > 0 && app.reservas[1].horario.dia == TER);
+
   aplicacao_finalizar(&app);
   limpar(ARQ_SAL);
   limpar(ARQ_RES);
+  limpar("pendencias.csv");
 }
 
 static void test_crlf_e_bom(void) {

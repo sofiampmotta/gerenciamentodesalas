@@ -62,4 +62,19 @@ typedef struct reserva{
   Data dataFim;
 } Reserva;
 
+typedef enum {
+  PEND_CONFLITO,
+  PEND_SEM_SALA,
+  PEND_SALA_VAZIA,
+  QTD_MOTIVOS_PENDENCIA
+} MotivoPendencia;
+
+typedef struct pendencia {
+  int id;
+  MotivoPendencia motivo;
+  Reserva reserva;
+  char salaPDF[64];
+  char detalhe[100];
+} Pendencia;
+
 #endif
