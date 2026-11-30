@@ -3,29 +3,28 @@
 #include <gtk/gtk.h>
 #include "dados.h"
 
-typedef struct {
+typedef struct
+{
     GtkWidget *janela;
-    GtkWidget *raiz;            /* alterna entre "login" e "app" */
+    GtkWidget *raiz; /* alterna entre "login" e "app" */
     GtkWidget *stack;
     GtkWidget *barra_status;
     GtkWidget *rotulo_nome;
     GtkWidget *rotulo_setor;
-    GtkWidget *botoes_menu[6];
+    GtkWidget *botoes_menu[4];
 } Estado;
 
-int  interface_iniciar(int argc, char **argv);
+int interface_iniciar(int argc, char **argv);
 void interface_mensagem(Estado *e, const char *texto, gboolean erro);
 void interface_ir_para(Estado *e, const char *tela);
 void estilo_aplicar(void);
 void login_sair(GtkButton *b, gpointer dados);
 
-GtkWidget *tela_inicio_criar(Estado *e);
 GtkWidget *tela_visao_criar(Estado *e);
 GtkWidget *tela_busca_criar(Estado *e);
 GtkWidget *tela_reservas_criar(Estado *e);
 GtkWidget *tela_imprimir_criar(Estado *e);
 GtkWidget *tela_nova_reserva_criar(Estado *e);
-GtkWidget *tela_salas_criar(Estado *e);
 void nova_reserva_preencher(const char *sala, int dia, int ini, int fim);
 GtkWidget *tema_criar_chave(void);
 GtkWidget *seletor_data_criar(int data, void (*ao_mudar)(gpointer), gpointer dados);
@@ -36,6 +35,6 @@ void visual_aplicar(void);
 void nova_reserva_editar(int id);
 void acao_log(const char *fmt, ...) G_GNUC_PRINTF(1, 2);
 const char *acao_hora(int min);
-int  dados_dia_hoje(void);
-int  dados_dia_base_inicial(void);
+int dados_dia_hoje(void);
+int dados_dia_base_inicial(void);
 #endif

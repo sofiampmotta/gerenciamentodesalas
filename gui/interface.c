@@ -4,15 +4,17 @@
 #include <windows.h>
 #endif
 
-static const char *NOMES[6] = {"inicio", "visao", "busca", "reservas", "salas", "imprimir"};
-static const char *TITULOS[6] = {"Início", "Visão geral", "Buscar salas",
-                                 "Reservas", "Salas", "Imprimir grades"};
+static const char *NOMES[4] = {"visao", "busca", "reservas", "imprimir"};
+static const char *TITULOS[4] = {"Visão geral", "Fazer reserva",
+                                 "Buscar e editar reservas", "Imprimir grades"};
 
 static guint g_timer_status = 0;
 
-static gboolean limpar_mensagem_status(gpointer dados) {
+static gboolean limpar_mensagem_status(gpointer dados)
+{
   GtkWidget *barra = GTK_WIDGET(dados);
-  if (GTK_IS_LABEL(barra)) {
+  if (GTK_IS_LABEL(barra))
+  {
     gtk_label_set_text(GTK_LABEL(barra), "");
     gtk_widget_remove_css_class(barra, "error");
     gtk_widget_remove_css_class(barra, "success");
@@ -22,8 +24,10 @@ static gboolean limpar_mensagem_status(gpointer dados) {
   return G_SOURCE_REMOVE;
 }
 
-void interface_mensagem(Estado *e, const char *texto, gboolean erro) {
-  if (g_timer_status > 0) {
+void interface_mensagem(Estado *e, const char *texto, gboolean erro)
+{
+  if (g_timer_status > 0)
+  {
     g_source_remove(g_timer_status);
     g_timer_status = 0;
   }
@@ -38,18 +42,22 @@ void interface_mensagem(Estado *e, const char *texto, gboolean erro) {
       g_timeout_add_seconds(3, limpar_mensagem_status, e->barra_status);
 }
 
-static void ao_menu(GtkToggleButton *b, gpointer dados) {
+static void ao_menu(GtkToggleButton *b, gpointer dados)
+{
   Estado *e = (Estado *)dados;
-  if (gtk_toggle_button_get_active(b)) {
+  if (gtk_toggle_button_get_active(b))
+  {
     const char *nome = g_object_get_data(G_OBJECT(b), "tela");
     const char *atual = gtk_stack_get_visible_child_name(GTK_STACK(e->stack));
-    if (nome && (!atual || strcmp(atual, nome) != 0)) {
+    if (nome && (!atual || strcmp(atual, nome) != 0))
+    {
       gtk_stack_set_visible_child_name(GTK_STACK(e->stack), nome);
     }
   }
 }
 
-static GtkWidget *criar_menu(Estado *e) {
+static GtkWidget *criar_menu(Estado *e)
+{
   GtkWidget *menu = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_widget_add_css_class(menu, "menu-lateral");
   gtk_widget_set_hexpand(menu, FALSE);
@@ -69,7 +77,8 @@ static GtkWidget *criar_menu(Estado *e) {
   gtk_box_append(GTK_BOX(menu), tag_sistema);
 
   GtkWidget *primeiro = NULL;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 4; i++)
+  {
     GtkWidget *b = gtk_toggle_button_new_with_label(TITULOS[i]);
     gtk_widget_add_css_class(b, "menu");
     gtk_widget_set_hexpand(b, TRUE);
@@ -123,7 +132,8 @@ static GtkWidget *criar_menu(Estado *e) {
 }
 
 static gboolean ao_atalho_minimizar(GtkWidget *widget, GVariant *args,
-                                    gpointer dados) {
+                                    gpointer dados)
+{
   (void)widget;
   (void)args;
   GtkWindow *win = GTK_WINDOW(dados);
@@ -133,7 +143,8 @@ static gboolean ao_atalho_minimizar(GtkWidget *widget, GVariant *args,
 }
 
 static void ao_notificar_minimizado(GObject *obj, GParamSpec *pspec,
-                                    gpointer dados) {
+                                    gpointer dados)
+{
   (void)pspec;
   (void)dados;
   GtkWindow *win = GTK_WINDOW(obj);
@@ -145,12 +156,15 @@ static void ao_notificar_minimizado(GObject *obj, GParamSpec *pspec,
     return;
 
   if (gdk_toplevel_get_state(GDK_TOPLEVEL(surface)) &
-      GDK_TOPLEVEL_STATE_MINIMIZED) {
+      GDK_TOPLEVEL_STATE_MINIMIZED)
+  {
 #ifdef _WIN32
-    if (GDK_IS_WIN32_SURFACE(surface)) {
+    if (GDK_IS_WIN32_SURFACE(surface))
+    {
       HWND hwnd =
           (HWND)gdk_win32_surface_get_handle(GDK_WIN32_SURFACE(surface));
-      if (hwnd) {
+      if (hwnd)
+      {
         ShowWindow(hwnd, SW_MINIMIZE);
       }
     }
@@ -158,7 +172,8 @@ static void ao_notificar_minimizado(GObject *obj, GParamSpec *pspec,
   }
 }
 
-static void ativar(GtkApplication *app, gpointer dados) {
+static void ativar(GtkApplication *app, gpointer dados)
+{
   Estado *e = g_new0(Estado, 1);
   dados_iniciar();
   estilo_aplicar();
@@ -176,12 +191,10 @@ static void ativar(GtkApplication *app, gpointer dados) {
   gtk_stack_set_vhomogeneous(GTK_STACK(e->stack), FALSE);
   gtk_widget_set_hexpand(e->stack, TRUE);
   gtk_widget_set_vexpand(e->stack, TRUE);
-  gtk_stack_add_named(GTK_STACK(e->stack), tela_inicio_criar(e), "inicio");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_visao_criar(e), "visao");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_busca_criar(e), "busca");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_imprimir_criar(e), "imprimir");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_reservas_criar(e), "reservas");
-  gtk_stack_add_named(GTK_STACK(e->stack), tela_salas_criar(e), "salas");
   gtk_stack_add_named(GTK_STACK(e->stack), tela_nova_reserva_criar(e), "nova");
 
   e->barra_status = gtk_label_new("");
@@ -224,7 +237,8 @@ static void ativar(GtkApplication *app, gpointer dados) {
   interface_mensagem(e, "POLI - Gestão de Ambientes", FALSE);
 }
 
-int interface_iniciar(int argc, char **argv) {
+int interface_iniciar(int argc, char **argv)
+{
   GtkApplication *app =
       gtk_application_new("br.upe.datp", G_APPLICATION_DEFAULT_FLAGS);
   g_signal_connect(app, "activate", G_CALLBACK(ativar), NULL);
