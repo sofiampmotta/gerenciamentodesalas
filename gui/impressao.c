@@ -19,7 +19,7 @@ static int data_semana(int base, int indice) {
   if (!g_date_valid(data))
     return base;
 
-  int atraso = (g_date_get_weekday(data) + 5) % 7;
+  int atraso = (int)g_date_get_weekday(data) - 1;
   g_date_subtract_days(data, atraso);
   g_date_add_days(data, indice);
 
