@@ -285,7 +285,7 @@ static FILE *open_document(const char *path, bool *is_pipe) {
   char cmd[MAX_LINE * 2 + 128];
   int tamanho = snprintf(
       cmd, sizeof cmd,
-      "\"%s\\pdftotext\\pdftotext.exe\" -raw \"%s\" -", diretorio, escaped);
+      "\"\"%s\\pdftotext\\pdftotext.exe\" -raw \"%s\" -\"", diretorio, escaped);
   if (tamanho < 0 || (size_t)tamanho >= sizeof cmd)
     return NULL;
 #else
