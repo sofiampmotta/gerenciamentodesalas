@@ -40,6 +40,24 @@ Os requisitos, as funcionalidades e a arquitetura estão sendo definidos a parti
 
 As instruções de compilação e execução serão adicionadas após a definição da estrutura final do projeto.
 
+### Configurar pacote Windows
+
+No MSYS2 UCRT64, após compilar `bin/programa.exe`, copie o leitor de PDF e as
+DLLs do UCRT64 para a pasta do aplicativo:
+
+```bash
+mkdir -p bin/pdftotext
+ldd bin/programa.exe | grep -oE '/ucrt64/bin[^ ]+\.dll' | sort -u |
+  while IFS= read -r dll; do cp -n "$dll" bin/; done
+cp /ucrt64/bin/pdftotext.exe bin/pdftotext/
+ldd bin/pdftotext/pdftotext.exe | grep -oE '/ucrt64/bin[^ ]+\.dll' | sort -u |
+  while IFS= read -r dll; do cp -n "$dll" bin/pdftotext/; done
+```
+
+Distribua a pasta `bin` mantendo `pdftotext` dentro dela. No Windows, o
+aplicativo procura `pdftotext/pdftotext.exe` relativo ao próprio executável;
+em outros sistemas, continua usando `pdftotext` pelo `PATH`.
+
 ## Licença
 
 O licenciamento deste projeto ainda será definido pela equipe, considerando as orientações da instituição.

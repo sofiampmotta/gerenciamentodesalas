@@ -3,6 +3,7 @@
 #include "../include/leitor_pdf.h"
 #include "../include/aplicacao.h"
 #include <ctype.h>
+#include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +13,28 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <wchar.h>
+
+static bool diretorio_aplicacao_windows(char *diretorio, size_t capacidade) {
+  wchar_t caminho[32768];
+  DWORD tamanho = GetModuleFileNameW(NULL, caminho,
+                                     sizeof caminho / sizeof caminho[0]);
+  if (tamanho == 0 || tamanho >= sizeof caminho / sizeof caminho[0])
+    return false;
+
+  wchar_t *separador = wcsrchr(caminho, L'\\');
+  wchar_t *barra = wcsrchr(caminho, L'/');
+  if (!separador || (barra && barra > separador))
+    separador = barra;
+  if (!separador)
+    return false;
+  *separador = L'\0';
+
+  return capacidade <= INT_MAX &&
+         WideCharToMultiByte(CP_UTF8, 0, caminho, -1, diretorio,
+                             (int)capacidade, NULL, NULL) > 0;
+}
+
 /* No Windows o caminho vem do GTK em UTF-8, mas o popen comum nao entende
  * acentos (ex.: "TURMA - HORÁRIO 2026.2.pdf"). Por isso o comando e
  * convertido para UTF-16 e aberto com _wpopen. */
@@ -253,10 +276,22 @@ static FILE *open_document(const char *path, bool *is_pipe) {
   }
   escaped[j] = '\0';
 
+  *is_pipe = true;
+#ifdef _WIN32
+  char diretorio[MAX_LINE];
+  if (!diretorio_aplicacao_windows(diretorio, sizeof diretorio))
+    return NULL;
+
+  char cmd[MAX_LINE * 2 + 128];
+  int tamanho = snprintf(
+      cmd, sizeof cmd,
+      "\"%s\\pdftotext\\pdftotext.exe\" -raw \"%s\" -", diretorio, escaped);
+  if (tamanho < 0 || (size_t)tamanho >= sizeof cmd)
+    return NULL;
+#else
   char cmd[MAX_LINE + 64];
   snprintf(cmd, sizeof(cmd), "pdftotext -raw \"%s\" -", escaped);
-
-  *is_pipe = true;
+#endif
   return abrir_comando(cmd);
 }
 static int horario_para_minutos(int hora, int minuto) {
