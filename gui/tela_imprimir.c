@@ -35,6 +35,16 @@ static void estilo_imprimir(void) {
       "window .prev-papel { background: #ffffff; border: 1px solid #dce2ea; "
       "border-radius: 6px; padding: 22px 26px; }"
       "window .prev-papel label { color: #111827; }"
+      "window .prev-papel.prev-escuro { background: #162033; border-color: "
+      "#263449; }"
+      "window .prev-papel.prev-escuro label { color: #f1f5f9; }"
+      "window .prev-papel.prev-escuro label.secao { color: #f1f5f9; }"
+      "window .prev-papel.prev-escuro label.negrito { color: #f1f5f9; }"
+      "window .prev-papel.prev-escuro label.subtitulo { color: #94a3b8; }"
+      "window .prev-papel.prev-escuro label.prev-marca { color: #fb7185; }"
+      "window .prev-papel.prev-escuro label.prev-rodape { color: #94a3b8; }"
+      "window .prev-papel.prev-escuro .prev-linha { border-bottom-color: "
+      "#263449; }"
       "window .prev-marca { font-weight: 800; letter-spacing: 1px; color: "
       "#9f1d24; }"
       "window .prev-dia { font-weight: 800; font-size: 16px; padding-top: "
@@ -56,7 +66,7 @@ static void estilo_imprimir(void) {
       "999px; font-size: 14px; font-weight: 700; min-width: 220px; }");
   gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                              GTK_STYLE_PROVIDER(p),
-                                             GTK_STYLE_PROVIDER_PRIORITY_USER);
+                                             GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
   g_object_unref(p);
 }
 
@@ -171,6 +181,11 @@ static void atualizar_preview(TelaImp *t) {
 
   GtkWidget *papel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_add_css_class(papel, "prev-papel");
+  gboolean escuro = FALSE;
+  g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
+               &escuro, NULL);
+  if (escuro)
+    gtk_widget_add_css_class(papel, "prev-escuro");
   gtk_box_append(GTK_BOX(papel), rotulo("POLI · UPE", "prev-marca"));
   gtk_box_append(GTK_BOX(papel),
                  rotulo("Escola Politécnica de Pernambuco · DATP", NULL));
@@ -603,6 +618,10 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   g_signal_connect(btn, "clicked", G_CALLBACK(ao_gerar), t);
   gtk_box_append(GTK_BOX(pagina), btn);
 
+  g_signal_connect(gtk_settings_get_default(),
+  "notify::gtk-application-prefer-dark-theme",
+  G_CALLBACK(ao_dropdown), t);
+  
   g_signal_connect(pagina, "map", G_CALLBACK(ao_mostrar), t);
   t->ajustando = FALSE;
 

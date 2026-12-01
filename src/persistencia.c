@@ -22,10 +22,14 @@
 #include <string.h>
 
 #ifdef _WIN32
+#include <direct.h>
 #include <io.h>
 #include <windows.h>
+#define PERS_MKDIR(p) _mkdir(p)
 #else
+#include <sys/stat.h>
 #include <unistd.h>
+#define PERS_MKDIR(p) mkdir((p), 0755)
 #endif
 
 #define CAB_SALAS "#POLI-SALAS;SALAS;v2"
@@ -671,6 +675,26 @@ static int montar_caminho(char *dst, const char *caminho, const char *sufixo) {
   return n > 0 && n < PERS_CAMINHO_MAX;
 }
 
+// Cria a pasta do arquivo (um nivel) se ela ainda nao existir.
+// Se ja existir, mkdir falha e nao ha problema.
+static void garantir_pasta(const char *caminho) {
+  char pasta[PERS_CAMINHO_MAX];
+  const char *barra = strrchr(caminho, '/');
+  const char *contra = strrchr(caminho, '\\');
+  size_t n;
+
+  if (contra != NULL && (barra == NULL || contra > barra))
+    barra = contra;
+  if (barra == NULL)
+    return;
+  n = (size_t)(barra - caminho);
+  if (n == 0 || n >= sizeof pasta)
+    return;
+  memcpy(pasta, caminho, n);
+  pasta[n] = '\0';
+  (void)PERS_MKDIR(pasta);
+}
+
 static PersStatus gravar(const char *caminho, const char *cabecalho,
                          const void *dados, size_t n, size_t tam,
                          EscreverFn escrever) {
@@ -684,6 +708,7 @@ static PersStatus gravar(const char *caminho, const char *cabecalho,
       !montar_caminho(bak, caminho, ".bak"))
     return PERS_ERRO_PARAMETRO;
 
+  garantir_pasta(caminho);
   f = fopen(tmp, "wb");
   if (f == NULL)
     return PERS_ERRO_ABRIR;
