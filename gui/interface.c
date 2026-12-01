@@ -1,4 +1,5 @@
 #include "interface.h"
+#include "icones.h"
 #ifdef _WIN32
 #include <gdk/win32/gdkwin32.h>
 #include <windows.h>
@@ -70,10 +71,16 @@ static GtkWidget *criar_menu(Estado *e) {
 
   GtkWidget *primeiro = NULL;
   for (int i = 0; i < 4; i++) {
-    GtkWidget *b = gtk_toggle_button_new_with_label(TITULOS[i]);
+    GtkWidget *b = gtk_toggle_button_new();
+    GtkWidget *conteudo = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    GtkWidget *texto = gtk_label_new(TITULOS[i]);
+    gtk_label_set_xalign(GTK_LABEL(texto), 0);
+    gtk_box_append(GTK_BOX(conteudo), icone_menu_criar(NOMES[i]));
+    gtk_box_append(GTK_BOX(conteudo), texto);
+    gtk_button_set_child(GTK_BUTTON(b), conteudo);
     gtk_widget_add_css_class(b, "menu");
     gtk_widget_set_hexpand(b, TRUE);
-    gtk_widget_set_halign(gtk_button_get_child(GTK_BUTTON(b)), GTK_ALIGN_START);
+    gtk_widget_set_halign(conteudo, GTK_ALIGN_START);
     g_object_set_data(G_OBJECT(b), "tela", (gpointer)NOMES[i]);
     if (primeiro)
       gtk_toggle_button_set_group(GTK_TOGGLE_BUTTON(b),
