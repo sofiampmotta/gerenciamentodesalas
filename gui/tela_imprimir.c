@@ -1,3 +1,4 @@
+#include "icones.h"
 #include "impressao.h"
 #include <string.h>
 
@@ -56,16 +57,16 @@ static void estilo_imprimir(void) {
       "window .prev-hora { font-weight: 700; }"
       "window .prev-rodape { font-size: 12.5px; color: #64748b; }"
       "window .chip { border-radius: 99px; padding: 3px 12px; }"
-      "notebook > header > tabs > tab { background: #ffffff; border: 2px solid "
-      "#e5e7eb; border-radius: 10px; padding: 10px 16px; margin: 4px 6px 4px "
-      "0; }"
-      "notebook > header > tabs > tab:checked { border-color: #a32638; "
-      "background: #fbeeef; }"
+      "notebook > header > tabs > tab { background: alpha(currentColor, 0.06); "
+      "border: 2px solid alpha(currentColor, 0.18); border-radius: 10px; "
+      "padding: 10px 16px; margin: 4px 6px 4px 0; }"
+      "notebook > header > tabs > tab:checked { border-color: #e11d48; "
+      "background: alpha(#e11d48, 0.16); }"
       "notebook > header > tabs > tab label { font-weight: 600; color: "
-      "#1b2430; }"
+      "inherit; }"
       "notebook > header > tabs { border-bottom: none; }"
       "window .botao-imprimir-grande { padding: 11px 32px; border-radius: "
-      "999px; font-size: 14px; font-weight: 700; min-width: 220px; }");
+      "999px; font-size: 14px; font-weight: 700; min-width: 180px; }");
   gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                              GTK_STYLE_PROVIDER(p),
                                              GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
@@ -438,9 +439,10 @@ static void ao_digitar(GtkEditable *ed, gpointer d) {
 
 /* ---------- gerar ---------- */
 
-static void ao_gerar(GtkButton *b, gpointer d) {
-  (void)b;
-  TelaImp *t = (TelaImp *)d;
+/* o que o botao faz: ver o PDF, imprimir direto ou salvar o PDF */
+enum { ACAO_VISUALIZAR, ACAO_IMPRIMIR, ACAO_SALVAR };
+
+static void executar(TelaImp *t, int acao) {
   ImpressaoPedido p;
   memset(&p, 0, sizeof p);
   p.tipo = modo_prof(t) ? IMP_PROFESSORES : IMP_AMBIENTES;
@@ -468,7 +470,40 @@ static void ao_gerar(GtkButton *b, gpointer d) {
     interface_mensagem(t->e, "Marque pelo menos um dia da semana.", TRUE);
     return;
   }
-  impressao_gerar(t->e, &p);
+  if (acao == ACAO_IMPRIMIR)
+    impressao_imprimir(t->e, &p);
+  else if (acao == ACAO_SALVAR)
+    impressao_salvar(t->e, &p);
+  else
+    impressao_gerar(t->e, &p);
+}
+
+/* botão vermelho grande: ícone branco + texto */
+static GtkWidget *botao_grande(const char *icone, const char *texto) {
+  GtkWidget *caixa = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+  gtk_widget_set_halign(caixa, GTK_ALIGN_CENTER);
+  gtk_box_append(GTK_BOX(caixa), icone_menu_criar(icone));
+  gtk_box_append(GTK_BOX(caixa), gtk_label_new(texto));
+  GtkWidget *b = gtk_button_new();
+  gtk_button_set_child(GTK_BUTTON(b), caixa);
+  gtk_widget_add_css_class(b, "primario");
+  gtk_widget_add_css_class(b, "botao-imprimir-grande");
+  return b;
+}
+
+static void ao_visualizar(GtkButton *b, gpointer d) {
+  (void)b;
+  executar((TelaImp *)d, ACAO_VISUALIZAR);
+}
+
+static void ao_salvar(GtkButton *b, gpointer d) {
+  (void)b;
+  executar((TelaImp *)d, ACAO_SALVAR);
+}
+
+static void ao_imprimir(GtkButton *b, gpointer d) {
+  (void)b;
+  executar((TelaImp *)d, ACAO_IMPRIMIR);
 }
 
 static void ao_mostrar(GtkWidget *w, gpointer d) {
@@ -622,24 +657,25 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   t->preview = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append(GTK_BOX(pagina), t->preview);
 
-  /* botão grande de imprimir, no final da página, pra chamar atenção */
-  GtkWidget *btn_caixa = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-  gtk_widget_set_halign(btn_caixa, GTK_ALIGN_CENTER);
-  GtkWidget *btn_icone =
-      gtk_image_new_from_icon_name("document-print-symbolic");
-  gtk_image_set_pixel_size(GTK_IMAGE(btn_icone), 20);
-  GtkWidget *btn_texto = gtk_label_new("Preparar impressão");
-  gtk_box_append(GTK_BOX(btn_caixa), btn_icone);
-  gtk_box_append(GTK_BOX(btn_caixa), btn_texto);
+  /* três botões vermelhos grandes, lado a lado, com ícone branco desenhado
+   * por código (icones.c): igual em qualquer PC, não depende do tema */
+  GtkWidget *botoes = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+  gtk_widget_set_halign(botoes, GTK_ALIGN_CENTER);
+  gtk_widget_set_margin_top(botoes, 20);
 
-  GtkWidget *btn = gtk_button_new();
-  gtk_button_set_child(GTK_BUTTON(btn), btn_caixa);
-  gtk_widget_add_css_class(btn, "primario");
-  gtk_widget_add_css_class(btn, "botao-imprimir-grande");
-  gtk_widget_set_halign(btn, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_top(btn, 20);
-  g_signal_connect(btn, "clicked", G_CALLBACK(ao_gerar), t);
-  gtk_box_append(GTK_BOX(pagina), btn);
+  GtkWidget *btn_ver = botao_grande("visao", "Visualizar PDF");
+  g_signal_connect(btn_ver, "clicked", G_CALLBACK(ao_visualizar), t);
+  gtk_box_append(GTK_BOX(botoes), btn_ver);
+
+  GtkWidget *btn_imp = botao_grande("imprimir", "Imprimir direto");
+  g_signal_connect(btn_imp, "clicked", G_CALLBACK(ao_imprimir), t);
+  gtk_box_append(GTK_BOX(botoes), btn_imp);
+
+  GtkWidget *btn_sal = botao_grande("salvar", "Salvar PDF");
+  g_signal_connect(btn_sal, "clicked", G_CALLBACK(ao_salvar), t);
+  gtk_box_append(GTK_BOX(botoes), btn_sal);
+
+  gtk_box_append(GTK_BOX(pagina), botoes);
 
   g_signal_connect(gtk_settings_get_default(),
   "notify::gtk-application-prefer-dark-theme",

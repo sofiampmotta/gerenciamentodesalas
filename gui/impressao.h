@@ -26,4 +26,8 @@ int impressao_gerar(Estado *e, const ImpressaoPedido *p);
 /* Abre direto a janela de impressao do sistema (sem pre-visualizacao). */
 int impressao_imprimir(Estado *e, const ImpressaoPedido *p);
 
+/* Salvar PDF: abre a janela "Salvar como" e grava o PDF onde a pessoa
+ * escolher (nao depende de leitor de PDF nem de impressora). */
+int impressao_salvar(Estado *e, const ImpressaoPedido *p);
+
 #endif

@@ -70,6 +70,20 @@ static void icone_imprimir(cairo_t *cr) {
   cairo_fill(cr);
 }
 
+/* seta para baixo dentro de uma bandeja (salvar arquivo) */
+static void icone_salvar(cairo_t *cr) {
+  linha(cr, 12.0, 3.5, 12.0, 14.5);
+  cairo_move_to(cr, 7.5, 10.0);
+  cairo_line_to(cr, 12.0, 14.5);
+  cairo_line_to(cr, 16.5, 10.0);
+  cairo_stroke(cr);
+  cairo_move_to(cr, 4.0, 15.5);
+  cairo_line_to(cr, 4.0, 20.0);
+  cairo_line_to(cr, 20.0, 20.0);
+  cairo_line_to(cr, 20.0, 15.5);
+  cairo_stroke(cr);
+}
+
 int icones_desenhar(cairo_t *cr, const char *nome, double largura,
                     double altura) {
   void (*desenho)(cairo_t *) = NULL;
@@ -81,6 +95,8 @@ int icones_desenhar(cairo_t *cr, const char *nome, double largura,
     desenho = icone_reservas;
   else if (strcmp(nome, "imprimir") == 0)
     desenho = icone_imprimir;
+  else if (strcmp(nome, "salvar") == 0)
+    desenho = icone_salvar;
   if (desenho == NULL)
     return 0;
 

@@ -240,7 +240,45 @@ static Trabalho *montar_trabalho(Estado *e, const ImpressaoPedido *p) {
   return t;
 }
 
-  /* Opcao A: pre-visualizacao. Gera um PDF temporario e abre no leitor de PDF
+/* Abre o PDF no leitor do computador. Tenta primeiro o jeito do GLib; se o
+ * sistema nao tiver o programa auxiliar ou um leitor padrao, tenta o comando
+ * proprio de cada sistema. Retorna TRUE se algum deu certo. */
+static gboolean abrir_pdf(const char *caminho, const char *uri) {
+  GError *erro = NULL;
+  if (g_app_info_launch_default_for_uri(uri, NULL, &erro))
+    return TRUE;
+  g_clear_error(&erro);
+
+#ifdef _WIN32
+  const char *argv_win[] = {"cmd", "/c", "start", "", caminho, NULL};
+  if (g_spawn_async(NULL, (char **)argv_win, NULL,
+                    G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL,
+                    NULL, &erro))
+    return TRUE;
+  g_clear_error(&erro);
+#else
+  const char *programas[] = {"xdg-open", "gio", "open", NULL};
+  for (int i = 0; programas[i]; i++) {
+    char *achado = g_find_program_in_path(programas[i]);
+    if (!achado)
+      continue;
+    g_free(achado);
+    const char *argv_gio[] = {"gio", "open", caminho, NULL};
+    const char *argv_um[] = {programas[i], caminho, NULL};
+    char **argv = strcmp(programas[i], "gio") == 0 ? (char **)argv_gio
+                                                   : (char **)argv_um;
+    if (g_spawn_async(NULL, argv, NULL,
+                      G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL |
+                          G_SPAWN_STDERR_TO_DEV_NULL,
+                      NULL, NULL, NULL, &erro))
+      return TRUE;
+    g_clear_error(&erro);
+  }
+#endif
+  return FALSE;
+}
+
+/* Opcao A: pre-visualizacao. Gera um PDF temporario e abre no leitor de PDF
  * do computador; de la a pessoa confere, imprime (Ctrl+P) ou salva. */
 int impressao_gerar(Estado *e, const ImpressaoPedido *p) {
   Trabalho *t = montar_trabalho(e, p);
@@ -261,8 +299,7 @@ int impressao_gerar(Estado *e, const ImpressaoPedido *p) {
   } else {
     GFile *arquivo = g_file_new_for_path(caminho);
     char *uri = g_file_get_uri(arquivo);
-    GError *erro = NULL;
-    if (g_app_info_launch_default_for_uri(uri, NULL, &erro)) {
+    if (abrir_pdf(caminho, uri)) {
       acao_log("preview_grade %s paginas:%d", caminho, t->total);
       interface_mensagem(e,
                          "Pré-visualização aberta. Para imprimir, use Ctrl+P "
@@ -276,7 +313,6 @@ int impressao_gerar(Estado *e, const ImpressaoPedido *p) {
                  "em: %s",
                  caminho);
       interface_mensagem(e, msg, TRUE);
-      g_clear_error(&erro);
     }
     g_free(uri);
     g_object_unref(arquivo);
@@ -284,6 +320,105 @@ int impressao_gerar(Estado *e, const ImpressaoPedido *p) {
   g_free(caminho);
   liberar_trabalho(t);
   return resultado;
+}
+
+/* Opcao C: salvar o PDF onde a pessoa escolher. */
+static void salvar_em(Trabalho *t, const char *escolhido) {
+  char *caminho = g_str_has_suffix(escolhido, ".pdf")
+                      ? g_strdup(escolhido)
+                      : g_strconcat(escolhido, ".pdf", NULL);
+  if (exportar_pdf(t, caminho)) {
+    acao_log("pdf_salvo %s paginas:%d", caminho, t->total);
+    char msg[700];
+    g_snprintf(msg, sizeof msg, "PDF salvo em: %s", caminho);
+    interface_mensagem(t->e, msg, FALSE);
+  } else {
+    interface_mensagem(t->e,
+                       "Não foi possível salvar o PDF nesse local. Escolha "
+                       "outra pasta.",
+                       TRUE);
+  }
+  g_free(caminho);
+}
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+static void ao_escolher_arquivo(GObject *origem, GAsyncResult *res,
+                                gpointer dados) {
+  Trabalho *t = (Trabalho *)dados;
+  GError *erro = NULL;
+  GFile *arq =
+      gtk_file_dialog_save_finish(GTK_FILE_DIALOG(origem), res, &erro);
+  if (arq != NULL) {
+    char *caminho = g_file_get_path(arq);
+    if (caminho != NULL)
+      salvar_em(t, caminho);
+    else
+      interface_mensagem(t->e, "Local inválido para salvar o PDF.", TRUE);
+    g_free(caminho);
+    g_object_unref(arq);
+  }
+  g_clear_error(&erro); /* cancelar a janela nao e erro */
+  liberar_trabalho(t);
+}
+#else
+static void ao_resposta_arquivo(GtkNativeDialog *dlg, int resposta,
+                                gpointer dados) {
+  Trabalho *t = (Trabalho *)dados;
+  if (resposta == GTK_RESPONSE_ACCEPT) {
+    GFile *arq = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dlg));
+    if (arq != NULL) {
+      char *caminho = g_file_get_path(arq);
+      if (caminho != NULL)
+        salvar_em(t, caminho);
+      g_free(caminho);
+      g_object_unref(arq);
+    }
+  }
+  liberar_trabalho(t);
+  g_object_unref(dlg);
+}
+#endif
+
+int impressao_salvar(Estado *e, const ImpressaoPedido *p) {
+  Trabalho *t = montar_trabalho(e, p);
+  if (t == NULL)
+    return 0;
+
+  GDateTime *agora = g_date_time_new_now_local();
+  char *quando = g_date_time_format(agora, "%Y%m%d");
+  char *nome = g_strdup_printf("POLI-grade-%s.pdf", quando);
+  g_free(quando);
+  g_date_time_unref(agora);
+
+  const char *docs = g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS);
+  GtkWindow *janela = e->janela ? GTK_WINDOW(e->janela) : NULL;
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+  GtkFileDialog *dlg = gtk_file_dialog_new();
+  gtk_file_dialog_set_title(dlg, "Salvar grade em PDF");
+  gtk_file_dialog_set_initial_name(dlg, nome);
+  if (docs != NULL) {
+    GFile *pasta = g_file_new_for_path(docs);
+    gtk_file_dialog_set_initial_folder(dlg, pasta);
+    g_object_unref(pasta);
+  }
+  gtk_file_dialog_save(dlg, janela, NULL, ao_escolher_arquivo, t);
+  g_object_unref(dlg);
+#else
+  GtkFileChooserNative *dlg = gtk_file_chooser_native_new(
+      "Salvar grade em PDF", janela, GTK_FILE_CHOOSER_ACTION_SAVE, "Salvar",
+      "Cancelar");
+  gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), nome);
+  if (docs != NULL) {
+    GFile *pasta = g_file_new_for_path(docs);
+    gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dlg), pasta, NULL);
+    g_object_unref(pasta);
+  }
+  g_signal_connect(dlg, "response", G_CALLBACK(ao_resposta_arquivo), t);
+  gtk_native_dialog_show(GTK_NATIVE_DIALOG(dlg));
+#endif
+  g_free(nome);
+  return 0;
 }
 
 /* Opcao B: abre direto a janela de impressao do sistema (A4 deitado). */
