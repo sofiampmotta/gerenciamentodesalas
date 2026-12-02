@@ -22,6 +22,8 @@ typedef struct {
   GPtrArray *todos_prof; /* char* */
   GPtrArray *sel_prof;   /* char* */
   gboolean ajustando;
+  gboolean encerrando;
+  guint atualizacao_pendente;
 } TelaImp;
 
 static void estilo_imprimir(void) {
@@ -279,6 +281,12 @@ static void atualizar_preview(TelaImp *t) {
 static void ao_mudar_generico(gpointer dados) {
   atualizar_preview((TelaImp *)dados);
 }
+static void atualizar_preview_adiado(gpointer dados) {
+  TelaImp *t = (TelaImp *)dados;
+  t->atualizacao_pendente = 0;
+  if (!t->encerrando)
+    atualizar_preview(t);
+}
 static void ao_toggle_generico(GtkCheckButton *c, gpointer d) {
   (void)c;
   atualizar_preview((TelaImp *)d);
@@ -292,8 +300,21 @@ static void ao_aba(GtkNotebook *n, GtkWidget *pg, guint i, gpointer d) {
   (void)n;
   (void)pg;
   (void)i;
-  /* a página atual só é atualizada depois do sinal: adia */
-  g_idle_add_once((GSourceOnceFunc)ao_mudar_generico, d);
+  TelaImp *t = (TelaImp *)d;
+  if (!t->encerrando && t->atualizacao_pendente == 0)
+    t->atualizacao_pendente =
+        g_idle_add_once(atualizar_preview_adiado, t);
+}
+
+static gboolean ao_fechar_janela(GtkWindow *janela, gpointer dados) {
+  (void)janela;
+  TelaImp *t = (TelaImp *)dados;
+  t->encerrando = TRUE;
+  if (t->atualizacao_pendente != 0) {
+    g_source_remove(t->atualizacao_pendente);
+    t->atualizacao_pendente = 0;
+  }
+  return FALSE;
 }
 
 static void ao_todos(GtkCheckButton *c, gpointer d) {
@@ -484,6 +505,8 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   t->todos_prof = g_ptr_array_new_with_free_func(g_free);
   t->sel_prof = g_ptr_array_new_with_free_func(g_free);
   t->ajustando = TRUE; /* evita pré-visualizar durante a montagem */
+  g_signal_connect(e->janela, "close-request",
+                   G_CALLBACK(ao_fechar_janela), t);
   estilo_imprimir();
 
   GtkWidget *pagina = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
