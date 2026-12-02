@@ -1,3 +1,4 @@
+#include "icones.h"
 #include "impressao.h"
 #include <string.h>
 
@@ -35,6 +36,16 @@ static void estilo_imprimir(void) {
       "window .prev-papel { background: #ffffff; border: 1px solid #dce2ea; "
       "border-radius: 6px; padding: 22px 26px; }"
       "window .prev-papel label { color: #111827; }"
+      "window .prev-papel.prev-escuro { background: #162033; border-color: "
+      "#263449; }"
+      "window .prev-papel.prev-escuro label { color: #f1f5f9; }"
+      "window .prev-papel.prev-escuro label.secao { color: #f1f5f9; }"
+      "window .prev-papel.prev-escuro label.negrito { color: #f1f5f9; }"
+      "window .prev-papel.prev-escuro label.subtitulo { color: #94a3b8; }"
+      "window .prev-papel.prev-escuro label.prev-marca { color: #fb7185; }"
+      "window .prev-papel.prev-escuro label.prev-rodape { color: #94a3b8; }"
+      "window .prev-papel.prev-escuro .prev-linha { border-bottom-color: "
+      "#263449; }"
       "window .prev-marca { font-weight: 800; letter-spacing: 1px; color: "
       "#9f1d24; }"
       "window .prev-dia { font-weight: 800; font-size: 16px; padding-top: "
@@ -44,19 +55,19 @@ static void estilo_imprimir(void) {
       "window .prev-hora { font-weight: 700; }"
       "window .prev-rodape { font-size: 12.5px; color: #64748b; }"
       "window .chip { border-radius: 99px; padding: 3px 12px; }"
-      "notebook > header > tabs > tab { background: #ffffff; border: 2px solid "
-      "#e5e7eb; border-radius: 10px; padding: 10px 16px; margin: 4px 6px 4px "
-      "0; }"
-      "notebook > header > tabs > tab:checked { border-color: #a32638; "
-      "background: #fbeeef; }"
+      "notebook > header > tabs > tab { background: alpha(currentColor, 0.06); "
+      "border: 2px solid alpha(currentColor, 0.18); border-radius: 10px; "
+      "padding: 10px 16px; margin: 4px 6px 4px 0; }"
+      "notebook > header > tabs > tab:checked { border-color: #e11d48; "
+      "background: alpha(#e11d48, 0.16); }"
       "notebook > header > tabs > tab label { font-weight: 600; color: "
-      "#1b2430; }"
+      "inherit; }"
       "notebook > header > tabs { border-bottom: none; }"
       "window .botao-imprimir-grande { padding: 11px 32px; border-radius: "
-      "999px; font-size: 14px; font-weight: 700; min-width: 220px; }");
+      "999px; font-size: 14px; font-weight: 700; min-width: 180px; }");
   gtk_style_context_add_provider_for_display(gdk_display_get_default(),
                                              GTK_STYLE_PROVIDER(p),
-                                             GTK_STYLE_PROVIDER_PRIORITY_USER);
+                                             GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
   g_object_unref(p);
 }
 
@@ -171,6 +182,11 @@ static void atualizar_preview(TelaImp *t) {
 
   GtkWidget *papel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
   gtk_widget_add_css_class(papel, "prev-papel");
+  gboolean escuro = FALSE;
+  g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
+               &escuro, NULL);
+  if (escuro)
+    gtk_widget_add_css_class(papel, "prev-escuro");
   gtk_box_append(GTK_BOX(papel), rotulo("POLI · UPE", "prev-marca"));
   gtk_box_append(GTK_BOX(papel),
                  rotulo("Escola Politécnica de Pernambuco · DATP", NULL));
@@ -402,9 +418,9 @@ static void ao_digitar(GtkEditable *ed, gpointer d) {
 
 /* ---------- gerar ---------- */
 
-static void ao_gerar(GtkButton *b, gpointer d) {
-  (void)b;
-  TelaImp *t = (TelaImp *)d;
+/* imprimir = FALSE: abre a pre-visualizacao do PDF; TRUE: abre direto o
+ * dialogo de impressao */
+static void executar(TelaImp *t, gboolean imprimir) {
   ImpressaoPedido p;
   memset(&p, 0, sizeof p);
   p.tipo = modo_prof(t) ? IMP_PROFESSORES : IMP_AMBIENTES;
@@ -432,7 +448,33 @@ static void ao_gerar(GtkButton *b, gpointer d) {
     interface_mensagem(t->e, "Marque pelo menos um dia da semana.", TRUE);
     return;
   }
-  impressao_gerar(t->e, &p);
+  if (imprimir)
+    impressao_imprimir(t->e, &p);
+  else
+    impressao_gerar(t->e, &p);
+}
+
+/* botão vermelho grande: ícone branco + texto */
+static GtkWidget *botao_grande(const char *icone, const char *texto) {
+  GtkWidget *caixa = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+  gtk_widget_set_halign(caixa, GTK_ALIGN_CENTER);
+  gtk_box_append(GTK_BOX(caixa), icone_menu_criar(icone));
+  gtk_box_append(GTK_BOX(caixa), gtk_label_new(texto));
+  GtkWidget *b = gtk_button_new();
+  gtk_button_set_child(GTK_BUTTON(b), caixa);
+  gtk_widget_add_css_class(b, "primario");
+  gtk_widget_add_css_class(b, "botao-imprimir-grande");
+  return b;
+}
+
+static void ao_visualizar(GtkButton *b, gpointer d) {
+  (void)b;
+  executar((TelaImp *)d, FALSE);
+}
+
+static void ao_imprimir(GtkButton *b, gpointer d) {
+  (void)b;
+  executar((TelaImp *)d, TRUE);
 }
 
 static void ao_mostrar(GtkWidget *w, gpointer d) {
@@ -584,25 +626,26 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   t->preview = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append(GTK_BOX(pagina), t->preview);
 
-  /* botão grande de imprimir, no final da página, pra chamar atenção */
-  GtkWidget *btn_caixa = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-  gtk_widget_set_halign(btn_caixa, GTK_ALIGN_CENTER);
-  GtkWidget *btn_icone =
-      gtk_image_new_from_icon_name("document-print-symbolic");
-  gtk_image_set_pixel_size(GTK_IMAGE(btn_icone), 20);
-  GtkWidget *btn_texto = gtk_label_new("Preparar impressão");
-  gtk_box_append(GTK_BOX(btn_caixa), btn_icone);
-  gtk_box_append(GTK_BOX(btn_caixa), btn_texto);
+  /* dois botões vermelhos grandes, lado a lado, com ícone branco desenhado
+   * por código (icones.c): igual em qualquer PC, não depende do tema */
+  GtkWidget *botoes = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
+  gtk_widget_set_halign(botoes, GTK_ALIGN_CENTER);
+  gtk_widget_set_margin_top(botoes, 20);
 
-  GtkWidget *btn = gtk_button_new();
-  gtk_button_set_child(GTK_BUTTON(btn), btn_caixa);
-  gtk_widget_add_css_class(btn, "primario");
-  gtk_widget_add_css_class(btn, "botao-imprimir-grande");
-  gtk_widget_set_halign(btn, GTK_ALIGN_CENTER);
-  gtk_widget_set_margin_top(btn, 20);
-  g_signal_connect(btn, "clicked", G_CALLBACK(ao_gerar), t);
-  gtk_box_append(GTK_BOX(pagina), btn);
+  GtkWidget *btn_ver = botao_grande("visao", "Visualizar PDF");
+  g_signal_connect(btn_ver, "clicked", G_CALLBACK(ao_visualizar), t);
+  gtk_box_append(GTK_BOX(botoes), btn_ver);
 
+  GtkWidget *btn_imp = botao_grande("imprimir", "Imprimir direto");
+  g_signal_connect(btn_imp, "clicked", G_CALLBACK(ao_imprimir), t);
+  gtk_box_append(GTK_BOX(botoes), btn_imp);
+
+  gtk_box_append(GTK_BOX(pagina), botoes);
+
+  g_signal_connect(gtk_settings_get_default(),
+  "notify::gtk-application-prefer-dark-theme",
+  G_CALLBACK(ao_dropdown), t);
+  
   g_signal_connect(pagina, "map", G_CALLBACK(ao_mostrar), t);
   t->ajustando = FALSE;
 
