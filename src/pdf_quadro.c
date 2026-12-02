@@ -211,15 +211,73 @@ static void fim_de_pagina(cairo_t *cr) {
     cairo_show_page(cr);
 }
 
+/* ------------------------------------------------------------------ logo */
+
+#define ALTURA_LOGO 52.0 /* altura do logo no cabecalho, em pontos */
+
+static cairo_surface_t *g_logo = NULL; /* NULL = sem logo */
+
+/* Define o PNG do logo (NULL ou arquivo inexistente = cabecalho sem logo) */
+void pdf_quadro_definir_logo(const char *arquivo_png) {
+  if (g_logo) {
+    cairo_surface_destroy(g_logo);
+    g_logo = NULL;
+  }
+  if (!arquivo_png || !arquivo_png[0])
+    return;
+  cairo_surface_t *img = cairo_image_surface_create_from_png(arquivo_png);
+  if (cairo_surface_status(img) != CAIRO_STATUS_SUCCESS ||
+      cairo_image_surface_get_height(img) <= 0) {
+    cairo_surface_destroy(img);
+    return;
+  }
+  g_logo = img;
+}
+
+/* Desenha o logo em (x, y) com a altura ALTURA_LOGO e retorna a largura usada
+ * (0 se nao ha logo). */
+static double desenhar_logo(cairo_t *cr, double x, double y) {
+  if (!g_logo)
+    return 0;
+  double w = cairo_image_surface_get_width(g_logo);
+  double h = cairo_image_surface_get_height(g_logo);
+  double escala = ALTURA_LOGO / h;
+  cairo_save(cr);
+  cairo_translate(cr, x, y);
+  cairo_scale(cr, escala, escala);
+  cairo_set_source_surface(cr, g_logo, 0, 0);
+  cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
+  cairo_paint(cr);
+  cairo_restore(cr);
+  return w * escala;
+}
+
+/* x onde comeca o texto do cabecalho (apos o logo, se houver) */
+static double x_texto_cabecalho(cairo_t *cr) {
+  double w = desenhar_logo(cr, MARGEM, MARGEM - 15);
+  return w > 0 ? MARGEM + w + 16 : MARGEM;
+}
+
+/* Rodape: data de geracao (esquerda) e "Pagina X de Y" (direita, so se houver
+ * mais de uma pagina) */
 static void rodape(cairo_t *cr, double larg, double alt, int pagina,
                    int total) {
-  if (total <= 1)
-    return;
-  char dir[40];
-  snprintf(dir, sizeof dir, "Página %d de %d", pagina, total);
+  time_t agora = time(NULL);
+  struct tm *tm = localtime(&agora);
   cinza(cr, 0.55);
   fonte(cr, 8, 0);
-  texto_direita(cr, larg - MARGEM, alt - MARGEM + 6, dir);
+  if (tm) {
+    char data[64];
+    snprintf(data, sizeof data, "Gerado em %02d/%02d/%04d às %02d:%02d",
+             tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900, tm->tm_hour,
+             tm->tm_min);
+    texto(cr, MARGEM, alt - MARGEM + 6, data);
+  }
+  if (total > 1) {
+    char dir[40];
+    snprintf(dir, sizeof dir, "Página %d de %d", pagina, total);
+    texto_direita(cr, larg - MARGEM, alt - MARGEM + 6, dir);
+  }
 }
 
 /* ------------------------------------------------------------------ saida:
@@ -306,16 +364,17 @@ static void abrir_pagina_dia(PagDia *p, int dia, int continuacao) {
   p->pagina++;
   aplicar_alvo(cr, p->pagina);
 
+  double xt = x_texto_cabecalho(cr);
   cinza(cr, 0.45);
   fonte(cr, 9, 1);
-  texto(cr, MARGEM, MARGEM + 4, "QUADRO DE SALAS");
+  texto(cr, xt, MARGEM + 4, "QUADRO DE SALAS");
 
   char titulo[80];
   snprintf(titulo, sizeof titulo, "%s%s", NOME_DIA[dia],
            continuacao ? " (continuação)" : "");
   cinza(cr, 0.05);
   fonte(cr, 22, 1);
-  texto(cr, MARGEM, MARGEM + 30, titulo);
+  texto(cr, xt, MARGEM + 30, titulo);
 
   if (p->a->periodo && p->a->periodo[0]) {
     cinza(cr, 0.3);
@@ -513,14 +572,15 @@ typedef struct {
 } ArgsProf;
 
 static void cabecalho_prof(cairo_t *cr, const ArgsProf *a) {
+  double xt = x_texto_cabecalho(cr);
   cinza(cr, 0.45);
   fonte(cr, 9, 1);
-  texto(cr, MARGEM, MARGEM + 4, "HORÁRIO SEMANAL DO PROFESSOR");
+  texto(cr, xt, MARGEM + 4, "HORÁRIO SEMANAL DO PROFESSOR");
 
   cinza(cr, 0.05);
   fonte(cr, 22, 1);
-  double max = PAI_L - 2 * MARGEM - 200;
-  texto_cortado(cr, MARGEM, MARGEM + 30, a->prof, max);
+  double max = PAI_L - MARGEM - xt - 200;
+  texto_cortado(cr, xt, MARGEM + 30, a->prof, max);
 
   if (a->periodo && a->periodo[0]) {
     cinza(cr, 0.3);

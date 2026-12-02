@@ -43,6 +43,13 @@ int pdf_horario_professor(const AulaPDF *aulas, int n, const char *professor,
                           const char *periodo, const char *gerado_por, const char *arquivo);
 
 /*
+ * Logo no cabecalho: arquivo PNG (de preferencia com fundo transparente), desenhado no canto
+ * esquerdo de cada pagina, com 40 pontos de altura. NULL ou arquivo que nao existe = sem logo
+ * (o PDF sai so com texto, sem erro). Vale para todos os PDFs e para a impressao direta.
+ */
+void pdf_quadro_definir_logo(const char *arquivo_png);
+
+/*
  * Impressao direta (janela de impressao do GTK): em vez de gravar um PDF, desenha UMA pagina por vez
  * num contexto cairo que o chamador entrega. As paginas sao numeradas a partir de 1.
  * O tamanho da pagina e o mesmo dos PDFs (A4 deitado, 842 x 595 pontos).

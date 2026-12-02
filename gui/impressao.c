@@ -17,6 +17,10 @@
 #include <math.h>
 #include <string.h>
 
+/* Logo do cabecalho do PDF (caminho a partir da pasta onde o programa roda,
+ * como o logo do menu). Se o arquivo nao existir, o PDF sai sem logo. */
+#define LOGO_PDF "gui/assets/logo_origem.png"
+
 typedef struct {
   Estado *e;
   ImpressaoTipo tipo;
@@ -166,6 +170,8 @@ static void ao_fim_impressao(GtkPrintOperation *op,
 static Trabalho *montar_trabalho(Estado *e, const ImpressaoPedido *p) {
   if (e == NULL || p == NULL)
     return NULL;
+
+  pdf_quadro_definir_logo(LOGO_PDF);
 
   Aplicacao *app = aplicacao_padrao();
   if (app == NULL) {
