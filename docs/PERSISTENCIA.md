@@ -137,11 +137,7 @@ troca o arquivo de uma vez (`rename` / `MoveFileEx`). Se o programa cair no
 meio, o arquivo original continua inteiro. A versão anterior pode ser
 recuperada com `pers_restaurar_backup()`.
 
-**Migração de TXT:** ao iniciar, se `salas.csv` ou `reservas.csv` estiver
-ausente, o serviço procura o arquivo TXT homônimo. Se ele for válido, grava
-uma cópia CSV com o mesmo esquema e mantém o TXT intacto. Se houver linhas
-inválidas, cancela a migração e informa o erro em vez de gravar uma cópia
-parcial. Os dados de exemplo também são carregados dos arquivos `.csv`.
+Os dados de exemplo também são carregados dos arquivos `.csv`.
 
 ## Exportação pela interface
 

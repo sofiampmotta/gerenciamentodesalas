@@ -27,75 +27,6 @@ static void definir_caminho_pendencias(char destino[512],
   memcpy(destino + diretorio, "pendencias.csv", sizeof "pendencias.csv");
 }
 
-static int caminho_legado_txt(const char *caminhoCsv, char caminhoTxt[512]) {
-  size_t tamanho = strlen(caminhoCsv);
-  if (tamanho < 4 || strcmp(caminhoCsv + tamanho - 4, ".csv") != 0 ||
-      tamanho - 4 + sizeof ".txt" > 512)
-    return 0;
-
-  memcpy(caminhoTxt, caminhoCsv, tamanho - 4);
-  memcpy(caminhoTxt + tamanho - 4, ".txt", sizeof ".txt");
-  return 1;
-}
-
-static PersStatus carregar_salas_csv_ou_migrar_txt(const char *caminhoCsv,
-                                                   Sala **salas,
-                                                   size_t *quantidade,
-                                                   PersRelatorio *relatorio) {
-  PersStatus status =
-      pers_carregar_salas(caminhoCsv, salas, quantidade, relatorio);
-  if (status != PERS_OK || !relatorio->arquivo_ausente)
-    return status;
-
-  char caminhoTxt[512];
-  if (!caminho_legado_txt(caminhoCsv, caminhoTxt))
-    return PERS_OK;
-
-  PersRelatorio legado;
-  status = pers_carregar_salas(caminhoTxt, salas, quantidade, &legado);
-  if (status != PERS_OK || legado.arquivo_ausente)
-    return status;
-  if (legado.linhas_invalidas > 0) {
-    fprintf(stderr, "Migração cancelada: %s contém %zu linha(s) inválida(s).\n",
-            caminhoTxt, legado.linhas_invalidas);
-    return PERS_ERRO_DADO_INVALIDO;
-  }
-
-  status = pers_salvar_salas(caminhoCsv, *salas, *quantidade);
-  if (status == PERS_OK)
-    *relatorio = legado;
-  return status;
-}
-
-static PersStatus
-carregar_reservas_csv_ou_migrar_txt(const char *caminhoCsv, Reserva **reservas,
-                                    size_t *quantidade,
-                                    PersRelatorio *relatorio) {
-  PersStatus status =
-      pers_carregar_reservas(caminhoCsv, reservas, quantidade, relatorio);
-  if (status != PERS_OK || !relatorio->arquivo_ausente)
-    return status;
-
-  char caminhoTxt[512];
-  if (!caminho_legado_txt(caminhoCsv, caminhoTxt))
-    return PERS_OK;
-
-  PersRelatorio legado;
-  status = pers_carregar_reservas(caminhoTxt, reservas, quantidade, &legado);
-  if (status != PERS_OK || legado.arquivo_ausente)
-    return status;
-  if (legado.linhas_invalidas > 0) {
-    fprintf(stderr, "Migração cancelada: %s contém %zu linha(s) inválida(s).\n",
-            caminhoTxt, legado.linhas_invalidas);
-    return PERS_ERRO_DADO_INVALIDO;
-  }
-
-  status = pers_salvar_reservas(caminhoCsv, *reservas, *quantidade);
-  if (status == PERS_OK)
-    *relatorio = legado;
-  return status;
-}
-
 static Aplicacao aplicacaoPadrao;
 static int aplicacaoPadraoIniciada = 0;
 
@@ -116,7 +47,7 @@ int aplicacao_iniciar(Aplicacao *app, const char *caminhoSalas,
   definir_caminho_pendencias(app->caminhoPendencias, app->caminhoReservas);
 
   PersRelatorio relatorioSalas;
-  PersStatus status = carregar_salas_csv_ou_migrar_txt(
+  PersStatus status = pers_carregar_salas(
       app->caminhoSalas, &app->salas, &app->quantidadeSalas, &relatorioSalas);
   if (status != PERS_OK) {
     fprintf(stderr, "Erro ao carregar %s: %s\n", app->caminhoSalas,
@@ -137,9 +68,9 @@ int aplicacao_iniciar(Aplicacao *app, const char *caminhoSalas,
   }
 
   PersRelatorio relatorioReservas;
-  status = carregar_reservas_csv_ou_migrar_txt(
-      app->caminhoReservas, &app->reservas, &app->quantidadeReservas,
-      &relatorioReservas);
+  status = pers_carregar_reservas(app->caminhoReservas, &app->reservas,
+                                  &app->quantidadeReservas,
+                                  &relatorioReservas);
   if (status != PERS_OK) {
     fprintf(stderr, "Erro ao carregar %s: %s\n", app->caminhoReservas,
             pers_mensagem(status));

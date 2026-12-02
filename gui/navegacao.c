@@ -8,7 +8,7 @@ void interface_ir_para(Estado *e, const char *tela) {
     return;
 
   int idx = 2; /* telas fora do menu (ex.: "nova") destacam Reservas */
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < (int)G_N_ELEMENTS(NOMES); i++) {
     if (strcmp(NOMES[i], tela) == 0) {
       idx = i;
       break;

@@ -40,7 +40,7 @@ void carregarReservasDoCSV() {
     char diaStr[4];
     int comecoMin, fimMin;
 
-    Reserva r;
+    Reserva r = {0};
 
     int itensLidos =
         sscanf(linha, "%d,%d,%19[^,],%49[^,],%79[^,],%5[^,],%3[^,],%d,%d",
