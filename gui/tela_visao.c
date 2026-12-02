@@ -694,15 +694,28 @@ static void ao_csv(GtkButton *b, gpointer dados) {
   exportar((TelaVisao *)dados, FALSE);
 }
 #define MSG_SEM_PDFTOTEXT                                                      \
-  "Programa pdftotext não encontrado. Instale o poppler (no MSYS2: pacman -S " \
-  "mingw-w64-ucrt-x86_64-poppler) e abra o sistema pelo mesmo terminal."
+  "Programa pdftotext não encontrado. Instale o poppler "
 
 /* O importador usa o programa externo pdftotext; confere se ele existe. */
 static gboolean pdftotext_disponivel(void) {
+ #ifdef _WIN32
+  char diretorio[MAX_LINE];
+
+  if (!diretorio_aplicacao_windows(diretorio, sizeof diretorio))
+    return FALSE;
+
+  char *caminho = g_build_filename(
+      diretorio, "pdftotext", "pdftotext.exe", NULL);
+
+  gboolean ok = g_file_test(caminho, G_FILE_TEST_IS_REGULAR);
+  g_free(caminho);
+  return ok;
+#else
   char *caminho = g_find_program_in_path("pdftotext");
   gboolean ok = (caminho != NULL);
   g_free(caminho);
   return ok;
+#endif
 }
 
 typedef struct {
