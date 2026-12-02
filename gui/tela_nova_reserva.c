@@ -484,9 +484,10 @@ void nova_reserva_preencher(const char *sala, int dia, int ini, int fim) {
 void nova_reserva_editar(int id) {
   TelaNova *t = g_nova;
   int i = dados_indice_reserva(id);
-  if (!t || i < 0)
+  if (!t || i < 0 || i >= g_n_reservas)
     return;
-  const ReservaVista *r = &g_reservas[i];
+  ReservaVista copia = g_reservas[i]; /* cópia: g_reservas pode ser recarregado */
+  const ReservaVista *r = &copia;
 
   recarregar_salas(t);
   limpar(t);
