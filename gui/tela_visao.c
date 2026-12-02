@@ -1,3 +1,4 @@
+#include "../include/backup.h"
 #include "../include/exportacao.h"
 #include "../include/leitor_pdf.h"
 #include "interface.h"
@@ -692,6 +693,18 @@ static void ao_csv(GtkButton *b, gpointer dados) {
   (void)b;
   exportar((TelaVisao *)dados, FALSE);
 }
+#define MSG_SEM_PDFTOTEXT                                                      \
+  "Programa pdftotext não encontrado. Instale o poppler (no MSYS2: pacman -S " \
+  "mingw-w64-ucrt-x86_64-poppler) e abra o sistema pelo mesmo terminal."
+
+/* O importador usa o programa externo pdftotext; confere se ele existe. */
+static gboolean pdftotext_disponivel(void) {
+  char *caminho = g_find_program_in_path("pdftotext");
+  gboolean ok = (caminho != NULL);
+  g_free(caminho);
+  return ok;
+}
+
 typedef struct {
   TelaVisao *t;
   char *caminho;
@@ -717,6 +730,22 @@ static void ao_confirmar_importacao(GtkDialog *dialog, int resposta,
     Data dataFim = {fim % 100, (fim / 100) % 100, fim / 10000};
 
     Aplicacao *app = aplicacao_padrao();
+
+    /* copia de seguranca datada antes de mexer nos dados */
+    char pasta_backup[512];
+    if (app == NULL ||
+        backup_criar(app, "importacao", pasta_backup, sizeof pasta_backup) !=
+            0) {
+      interface_mensagem(imp->t->e,
+                         "Não foi possível criar a cópia de segurança. A "
+                         "importação foi cancelada e nada foi alterado.",
+                         TRUE);
+      gtk_window_destroy(GTK_WINDOW(dialog));
+      g_free(imp->caminho);
+      g_free(imp);
+      return;
+    }
+    acao_log("backup_antes_importacao pasta:%s", pasta_backup);
 
     ResumoImportacao resumo;
     int resultado =
@@ -753,10 +782,7 @@ static void ao_confirmar_importacao(GtkDialog *dialog, int resposta,
                          "salvas.",
                          TRUE);
     } else if (resultado == LEITOR_SEM_PDF) {
-      interface_mensagem(imp->t->e,
-                         "Não foi possível converter o PDF. Verifique se o "
-                         "pdftotext está instalado.",
-                         TRUE);
+      interface_mensagem(imp->t->e, MSG_SEM_PDFTOTEXT, TRUE);
     } else {
       interface_mensagem(imp->t->e,
                          "Falha na importação. Verifique o PDF, "
@@ -883,6 +909,11 @@ static void ao_importar_pdf(GtkButton *b, gpointer dados) {
   (void)b;
   TelaVisao *t = (TelaVisao *)dados;
   GtkWindow *janela = (t->e && t->e->janela) ? GTK_WINDOW(t->e->janela) : NULL;
+
+  if (!pdftotext_disponivel()) {
+    interface_mensagem(t->e, MSG_SEM_PDFTOTEXT, TRUE);
+    return;
+  }
 
   const char *titulo = "Importar PDF da grade do semestre";
   const char *mensagem = "As novas reservas serão adicionadas sem excluir "
