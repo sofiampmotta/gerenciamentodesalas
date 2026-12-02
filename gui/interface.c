@@ -35,7 +35,10 @@ void interface_mensagem(Estado *e, const char *texto, gboolean erro) {
   gtk_widget_set_visible(e->barra_status, TRUE);
 
   g_timer_status =
-      g_timeout_add_seconds(3, limpar_mensagem_status, e->barra_status);
+      g_timeout_add_seconds_full(G_PRIORITY_DEFAULT, 3,
+                                 limpar_mensagem_status,
+                                 g_object_ref(e->barra_status),
+                                 g_object_unref);
 }
 
 static void ao_menu(GtkToggleButton *b, gpointer dados) {
