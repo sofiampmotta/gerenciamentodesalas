@@ -418,9 +418,10 @@ static void ao_digitar(GtkEditable *ed, gpointer d) {
 
 /* ---------- gerar ---------- */
 
-/* imprimir = FALSE: abre a pre-visualizacao do PDF; TRUE: abre direto o
- * dialogo de impressao */
-static void executar(TelaImp *t, gboolean imprimir) {
+/* o que o botao faz: ver o PDF, imprimir direto ou salvar o PDF */
+enum { ACAO_VISUALIZAR, ACAO_IMPRIMIR, ACAO_SALVAR };
+
+static void executar(TelaImp *t, int acao) {
   ImpressaoPedido p;
   memset(&p, 0, sizeof p);
   p.tipo = modo_prof(t) ? IMP_PROFESSORES : IMP_AMBIENTES;
@@ -448,8 +449,10 @@ static void executar(TelaImp *t, gboolean imprimir) {
     interface_mensagem(t->e, "Marque pelo menos um dia da semana.", TRUE);
     return;
   }
-  if (imprimir)
+  if (acao == ACAO_IMPRIMIR)
     impressao_imprimir(t->e, &p);
+  else if (acao == ACAO_SALVAR)
+    impressao_salvar(t->e, &p);
   else
     impressao_gerar(t->e, &p);
 }
@@ -469,12 +472,17 @@ static GtkWidget *botao_grande(const char *icone, const char *texto) {
 
 static void ao_visualizar(GtkButton *b, gpointer d) {
   (void)b;
-  executar((TelaImp *)d, FALSE);
+  executar((TelaImp *)d, ACAO_VISUALIZAR);
+}
+
+static void ao_salvar(GtkButton *b, gpointer d) {
+  (void)b;
+  executar((TelaImp *)d, ACAO_SALVAR);
 }
 
 static void ao_imprimir(GtkButton *b, gpointer d) {
   (void)b;
-  executar((TelaImp *)d, TRUE);
+  executar((TelaImp *)d, ACAO_IMPRIMIR);
 }
 
 static void ao_mostrar(GtkWidget *w, gpointer d) {
@@ -626,7 +634,7 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   t->preview = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_append(GTK_BOX(pagina), t->preview);
 
-  /* dois botões vermelhos grandes, lado a lado, com ícone branco desenhado
+  /* três botões vermelhos grandes, lado a lado, com ícone branco desenhado
    * por código (icones.c): igual em qualquer PC, não depende do tema */
   GtkWidget *botoes = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
   gtk_widget_set_halign(botoes, GTK_ALIGN_CENTER);
@@ -639,6 +647,10 @@ GtkWidget *tela_imprimir_criar(Estado *e) {
   GtkWidget *btn_imp = botao_grande("imprimir", "Imprimir direto");
   g_signal_connect(btn_imp, "clicked", G_CALLBACK(ao_imprimir), t);
   gtk_box_append(GTK_BOX(botoes), btn_imp);
+
+  GtkWidget *btn_sal = botao_grande("salvar", "Salvar PDF");
+  g_signal_connect(btn_sal, "clicked", G_CALLBACK(ao_salvar), t);
+  gtk_box_append(GTK_BOX(botoes), btn_sal);
 
   gtk_box_append(GTK_BOX(pagina), botoes);
 
