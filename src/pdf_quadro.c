@@ -190,15 +190,94 @@ static int cmp_aula(const void *pa, const void *pb) {
 
 /* Rodape discreto: so "Pagina X de Y", e apenas quando o PDF tem mais de uma
  * pagina. */
+/* Modo "uma pagina so" (usado pela janela de impressao, que pede cada pagina
+ * separadamente): com g_alvo > 0, so a pagina de numero g_alvo aparece; as
+ * outras sao desenhadas fora da area visivel (clip vazio) e nao ha show_page.
+ * Com g_alvo == 0 (padrao) nada muda: o PDF sai como sempre. */
+static int g_alvo = 0;
+
+static void aplicar_alvo(cairo_t *cr, int pagina) {
+  if (g_alvo == 0)
+    return;
+  cairo_reset_clip(cr);
+  if (pagina != g_alvo) {
+    cairo_rectangle(cr, 0, 0, 0, 0);
+    cairo_clip(cr);
+  }
+}
+
+static void fim_de_pagina(cairo_t *cr) {
+  if (g_alvo == 0)
+    cairo_show_page(cr);
+}
+
+/* ------------------------------------------------------------------ logo */
+
+#define ALTURA_LOGO 52.0 /* altura do logo no cabecalho, em pontos */
+
+static cairo_surface_t *g_logo = NULL; /* NULL = sem logo */
+
+/* Define o PNG do logo (NULL ou arquivo inexistente = cabecalho sem logo) */
+void pdf_quadro_definir_logo(const char *arquivo_png) {
+  if (g_logo) {
+    cairo_surface_destroy(g_logo);
+    g_logo = NULL;
+  }
+  if (!arquivo_png || !arquivo_png[0])
+    return;
+  cairo_surface_t *img = cairo_image_surface_create_from_png(arquivo_png);
+  if (cairo_surface_status(img) != CAIRO_STATUS_SUCCESS ||
+      cairo_image_surface_get_height(img) <= 0) {
+    cairo_surface_destroy(img);
+    return;
+  }
+  g_logo = img;
+}
+
+/* Desenha o logo em (x, y) com a altura ALTURA_LOGO e retorna a largura usada
+ * (0 se nao ha logo). */
+static double desenhar_logo(cairo_t *cr, double x, double y) {
+  if (!g_logo)
+    return 0;
+  double w = cairo_image_surface_get_width(g_logo);
+  double h = cairo_image_surface_get_height(g_logo);
+  double escala = ALTURA_LOGO / h;
+  cairo_save(cr);
+  cairo_translate(cr, x, y);
+  cairo_scale(cr, escala, escala);
+  cairo_set_source_surface(cr, g_logo, 0, 0);
+  cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
+  cairo_paint(cr);
+  cairo_restore(cr);
+  return w * escala;
+}
+
+/* x onde comeca o texto do cabecalho (apos o logo, se houver) */
+static double x_texto_cabecalho(cairo_t *cr) {
+  double w = desenhar_logo(cr, MARGEM, MARGEM - 15);
+  return w > 0 ? MARGEM + w + 16 : MARGEM;
+}
+
+/* Rodape: data de geracao (esquerda) e "Pagina X de Y" (direita, so se houver
+ * mais de uma pagina) */
 static void rodape(cairo_t *cr, double larg, double alt, int pagina,
                    int total) {
-  if (total <= 1)
-    return;
-  char dir[40];
-  snprintf(dir, sizeof dir, "Página %d de %d", pagina, total);
+  time_t agora = time(NULL);
+  struct tm *tm = localtime(&agora);
   cinza(cr, 0.55);
   fonte(cr, 8, 0);
-  texto_direita(cr, larg - MARGEM, alt - MARGEM + 6, dir);
+  if (tm) {
+    char data[64];
+    snprintf(data, sizeof data, "Gerado em %02d/%02d/%04d às %02d:%02d",
+             tm->tm_mday, tm->tm_mon + 1, tm->tm_year + 1900, tm->tm_hour,
+             tm->tm_min);
+    texto(cr, MARGEM, alt - MARGEM + 6, data);
+  }
+  if (total > 1) {
+    char dir[40];
+    snprintf(dir, sizeof dir, "Página %d de %d", pagina, total);
+    texto_direita(cr, larg - MARGEM, alt - MARGEM + 6, dir);
+  }
 }
 
 /* ------------------------------------------------------------------ saida:
@@ -283,17 +362,19 @@ typedef struct {
 static void abrir_pagina_dia(PagDia *p, int dia, int continuacao) {
   cairo_t *cr = p->cr;
   p->pagina++;
+  aplicar_alvo(cr, p->pagina);
 
+  double xt = x_texto_cabecalho(cr);
   cinza(cr, 0.45);
   fonte(cr, 9, 1);
-  texto(cr, MARGEM, MARGEM + 4, "QUADRO DE SALAS");
+  texto(cr, xt, MARGEM + 4, "QUADRO DE SALAS");
 
   char titulo[80];
   snprintf(titulo, sizeof titulo, "%s%s", NOME_DIA[dia],
            continuacao ? " (continuação)" : "");
   cinza(cr, 0.05);
   fonte(cr, 22, 1);
-  texto(cr, MARGEM, MARGEM + 30, titulo);
+  texto(cr, xt, MARGEM + 30, titulo);
 
   if (p->a->periodo && p->a->periodo[0]) {
     cinza(cr, 0.3);
@@ -324,7 +405,7 @@ static void abrir_pagina_dia(PagDia *p, int dia, int continuacao) {
 
 static void fechar_pagina(PagDia *p) {
   rodape(p->cr, DIA_L, DIA_A, p->pagina, p->total);
-  cairo_show_page(p->cr);
+  fim_de_pagina(p->cr);
 }
 
 static void desenhar_aula(PagDia *p, const AulaPDF *a, int zebra) {
@@ -491,14 +572,15 @@ typedef struct {
 } ArgsProf;
 
 static void cabecalho_prof(cairo_t *cr, const ArgsProf *a) {
+  double xt = x_texto_cabecalho(cr);
   cinza(cr, 0.45);
   fonte(cr, 9, 1);
-  texto(cr, MARGEM, MARGEM + 4, "HORÁRIO SEMANAL DO PROFESSOR");
+  texto(cr, xt, MARGEM + 4, "HORÁRIO SEMANAL DO PROFESSOR");
 
   cinza(cr, 0.05);
   fonte(cr, 22, 1);
-  double max = PAI_L - 2 * MARGEM - 200;
-  texto_cortado(cr, MARGEM, MARGEM + 30, a->prof, max);
+  double max = PAI_L - MARGEM - xt - 200;
+  texto_cortado(cr, xt, MARGEM + 30, a->prof, max);
 
   if (a->periodo && a->periodo[0]) {
     cinza(cr, 0.3);
@@ -621,6 +703,7 @@ static int renderizar_professor(cairo_t *cr, const void *args, int total) {
   for (int ini = 0; ini < nf; ini += por_pagina) {
     int fim = ini + por_pagina < nf ? ini + por_pagina : nf;
     pagina++;
+    aplicar_alvo(cr, pagina);
     cabecalho_prof(cr, a);
 
     /* cabecalho da tabela */
@@ -675,7 +758,7 @@ static int renderizar_professor(cairo_t *cr, const void *args, int total) {
     cairo_stroke(cr);
 
     rodape(cr, PAI_L, PAI_A, pagina, total);
-    cairo_show_page(cr);
+    fim_de_pagina(cr);
   }
   free(faixas);
   free(m);
@@ -690,6 +773,70 @@ int pdf_horario_professor(const AulaPDF *aulas, int n, const char *professor,
   (void)gerado_por; /* nao e mais impresso */
   ArgsProf a = {aulas, n, professor, periodo};
   return executar(arquivo, PAI_L, PAI_A, renderizar_professor, &a);
+}
+
+/* ------------------------------------------------------------------ impressao
+ * direta: o chamador (janela de impressao do GTK) pede uma pagina por vez */
+
+void pdf_quadro_tamanho_pagina(double *largura, double *altura) {
+  if (largura)
+    *largura = DIA_L;
+  if (altura)
+    *altura = DIA_A;
+}
+
+/* Conta as paginas sem gravar nada */
+static int contar_paginas(Renderizador r, const void *args) {
+  cairo_surface_t *s =
+      cairo_pdf_surface_create_for_stream(descartar, NULL, DIA_L, DIA_A);
+  cairo_t *cr = cairo_create(s);
+  g_alvo = 0;
+  int total = r(cr, args, 0);
+  cairo_destroy(cr);
+  cairo_surface_destroy(s);
+  return total > 0 ? total : 0;
+}
+
+static int desenhar_pagina(Renderizador r, const void *args, cairo_t *cr,
+                           int pagina, int total) {
+  if (!cr || pagina < 1 || pagina > total)
+    return 0;
+  g_alvo = pagina;
+  r(cr, args, total);
+  g_alvo = 0;
+  return 1;
+}
+
+int pdf_quadro_dias_paginas(const AulaPDF *aulas, int n, const char *periodo) {
+  if (!aulas || n <= 0)
+    return 0;
+  ArgsDias a = {aulas, n, periodo};
+  return contar_paginas(renderizar_dias, &a);
+}
+
+int pdf_quadro_dias_desenhar(cairo_t *cr, const AulaPDF *aulas, int n,
+                             const char *periodo, int pagina, int total) {
+  if (!aulas || n <= 0)
+    return 0;
+  ArgsDias a = {aulas, n, periodo};
+  return desenhar_pagina(renderizar_dias, &a, cr, pagina, total);
+}
+
+int pdf_horario_professor_paginas(const AulaPDF *aulas, int n,
+                                  const char *professor, const char *periodo) {
+  if (!aulas || n <= 0 || !professor || !professor[0])
+    return 0;
+  ArgsProf a = {aulas, n, professor, periodo};
+  return contar_paginas(renderizar_professor, &a);
+}
+
+int pdf_horario_professor_desenhar(cairo_t *cr, const AulaPDF *aulas, int n,
+                                   const char *professor, const char *periodo,
+                                   int pagina, int total) {
+  if (!aulas || n <= 0 || !professor || !professor[0])
+    return 0;
+  ArgsProf a = {aulas, n, professor, periodo};
+  return desenhar_pagina(renderizar_professor, &a, cr, pagina, total);
 }
 
 /* ------------------------------------------------------------------ lista de

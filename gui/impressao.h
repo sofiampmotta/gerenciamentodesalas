@@ -7,7 +7,7 @@
 typedef enum { IMP_AMBIENTES = 0, IMP_PROFESSORES = 1 } ImpressaoTipo;
 
 /* Pedido montado pela tela "Imprimir grades". A tela só preenche isto;
- * quem gera o PDF é impressao_gerar(). */
+ * quem gera o PDF é impressao_gerar() (fase 2: grade_aulas + pdf_quadro). */
 typedef struct {
   ImpressaoTipo tipo;
   int  data_base;                 /* AAAAMMDD de qualquer dia da semana */
@@ -18,7 +18,12 @@ typedef struct {
   int  n_professores;
 } ImpressaoPedido;
 
-/* Abre o seletor de arquivo e gera o PDF selecionado. */
+/* Pre-visualizacao: gera um PDF temporario e abre no leitor de PDF do
+ * computador (de la a pessoa imprime com Ctrl+P ou salva). Retorna 0 em
+ * sucesso ou quando nao ha nada para imprimir (a pessoa e avisada). */
 int impressao_gerar(Estado *e, const ImpressaoPedido *p);
+
+/* Abre direto a janela de impressao do sistema (sem pre-visualizacao). */
+int impressao_imprimir(Estado *e, const ImpressaoPedido *p);
 
 #endif
