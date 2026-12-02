@@ -693,30 +693,6 @@ static void ao_csv(GtkButton *b, gpointer dados) {
   (void)b;
   exportar((TelaVisao *)dados, FALSE);
 }
-#define MSG_SEM_PDFTOTEXT                                                      \
-  "Programa pdftotext não encontrado. Instale o poppler "
-
-/* O importador usa o programa externo pdftotext; confere se ele existe. */
-static gboolean pdftotext_disponivel(void) {
- #ifdef _WIN32
-  char diretorio[MAX_LINE];
-
-  if (!diretorio_aplicacao_windows(diretorio, sizeof diretorio))
-    return FALSE;
-
-  char *caminho = g_build_filename(
-      diretorio, "pdftotext", "pdftotext.exe", NULL);
-
-  gboolean ok = g_file_test(caminho, G_FILE_TEST_IS_REGULAR);
-  g_free(caminho);
-  return ok;
-#else
-  char *caminho = g_find_program_in_path("pdftotext");
-  gboolean ok = (caminho != NULL);
-  g_free(caminho);
-  return ok;
-#endif
-}
 
 typedef struct {
   TelaVisao *t;
@@ -795,7 +771,7 @@ static void ao_confirmar_importacao(GtkDialog *dialog, int resposta,
                          "salvas.",
                          TRUE);
     } else if (resultado == LEITOR_SEM_PDF) {
-      interface_mensagem(imp->t->e, MSG_SEM_PDFTOTEXT, TRUE);
+      interface_mensagem(imp->t->e, "pdftotex não pôde ser encontrado", TRUE);
     } else {
       interface_mensagem(imp->t->e,
                          "Falha na importação. Verifique o PDF, "
@@ -922,11 +898,6 @@ static void ao_importar_pdf(GtkButton *b, gpointer dados) {
   (void)b;
   TelaVisao *t = (TelaVisao *)dados;
   GtkWindow *janela = (t->e && t->e->janela) ? GTK_WINDOW(t->e->janela) : NULL;
-
-  if (!pdftotext_disponivel()) {
-    interface_mensagem(t->e, MSG_SEM_PDFTOTEXT, TRUE);
-    return;
-  }
 
   const char *titulo = "Importar PDF da grade do semestre";
   const char *mensagem = "As novas reservas serão adicionadas sem excluir "
