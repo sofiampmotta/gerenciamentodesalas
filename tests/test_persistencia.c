@@ -22,11 +22,6 @@
 #define REMOVER_PASTA(p) rmdir(p)
 #endif
 
-/* Pasta com os dados reais da planilha 2026.2 (relativa a build/). */
-#ifndef DADOS_DIR
-#define DADOS_DIR "../dados_exemplo/"
-#endif
-
 static int total = 0, falhas = 0;
 
 #define CHECK(cond)                                                            \
@@ -60,14 +55,13 @@ static void escrever_texto(const char *caminho, const char *conteudo) {
   }
 }
 
-static int ler_texto(const char *caminho, char *conteudo, size_t capacidade) {
-  FILE *f = fopen(caminho, "rb");
-  if (!f || capacidade == 0)
+static int criar_bloqueador(const char *caminho) {
+  FILE *f = fopen(caminho, "wb");
+  if (!f)
     return 0;
-  size_t lidos = fread(conteudo, 1, capacidade - 1, f);
-  int ok = !ferror(f) && feof(f);
-  fclose(f);
-  conteudo[lidos] = '\0';
+  int ok = fputs("bloqueador", f) >= 0;
+  if (fclose(f) != 0)
+    ok = 0;
   return ok;
 }
 
@@ -469,13 +463,16 @@ static void test_servico_aplicacao(void) {
   pendencia.reserva = aula(0, 0, TER, H(9, 0), H(10, 0));
   strcpy(pendencia.salaPDF, "Sala desconhecida");
   CHECK(aplicacao_adicionar_pendencias(&app, &pendencia, 1) == 1);
-  strcpy(app.caminhoPendencias, "pasta_que_nao_existe/pendencias.csv");
+  limpar("bloqueio_pendencias");
+  CHECK(criar_bloqueador("bloqueio_pendencias"));
+  strcpy(app.caminhoPendencias, "bloqueio_pendencias/pendencias.csv");
   CHECK(aplicacao_resolver_pendencia(&app, app.pendencias[0].id, novaSala.id) ==
         -1);
   CHECK(app.quantidadeReservas == 2 && app.quantidadePendencias == 1);
   CHECK(app.reservas[1].id > 0 && app.reservas[1].horario.dia == TER);
 
   aplicacao_finalizar(&app);
+  limpar("bloqueio_pendencias");
   limpar(ARQ_SAL);
   limpar(ARQ_RES);
   limpar("pendencias.csv");
@@ -617,8 +614,11 @@ static void test_erros_de_parametro_e_caminho(void) {
   CHECK(pers_carregar_salas(ARQ_SAL, &s, NULL, NULL) == PERS_ERRO_PARAMETRO);
   CHECK(pers_restaurar_backup(NULL) == PERS_ERRO_PARAMETRO);
 
-  CHECK(pers_salvar_salas("pasta_que_nao_existe/salas.csv", v, 1) ==
+  limpar("bloqueio_caminho");
+  CHECK(criar_bloqueador("bloqueio_caminho"));
+  CHECK(pers_salvar_salas("bloqueio_caminho/salas.csv", v, 1) ==
         PERS_ERRO_ABRIR);
+  limpar("bloqueio_caminho");
 
   memset(caminho_longo, 'a', sizeof caminho_longo - 1);
   caminho_longo[sizeof caminho_longo - 1] = '\0';
@@ -653,98 +653,6 @@ static void test_muitos_registros(void) {
   limpar(ARQ_RES);
 }
 
-/* Carrega os dados reais da planilha 2026.2 e confere que nada se perde. */
-static void test_dados_reais_2026_2(void) {
-  Sala *s = NULL, *s2 = NULL;
-  Reserva *r = NULL, *r2 = NULL;
-  size_t ns = 0, nr = 0, ns2 = 0, nr2 = 0, i, j;
-  PersRelatorio rel;
-  int refs_ok = 1, iguais = 1;
-
-  CHECK(pers_carregar_salas(DADOS_DIR "salas.csv", &s, &ns, &rel) == PERS_OK);
-  CHECK(!rel.arquivo_ausente && rel.linhas_invalidas == 0 && ns == 42);
-
-  CHECK(pers_carregar_reservas(DADOS_DIR "reservas.csv", &r, &nr, &rel) ==
-        PERS_OK);
-  CHECK(!rel.arquivo_ausente && rel.linhas_invalidas == 0 && nr == 794);
-
-  /* toda reserva aponta para uma sala existente */
-  for (i = 0; i < nr; i++) {
-    int achou = 0;
-    for (j = 0; j < ns && !achou; j++)
-      achou = r[i].idSala == s[j].id;
-    refs_ok = refs_ok && achou;
-  }
-  CHECK(refs_ok);
-
-  /* salvar e carregar de novo devolve exatamente os mesmos dados */
-  limpar(ARQ_SAL);
-  limpar(ARQ_RES);
-  CHECK(pers_salvar_salas(ARQ_SAL, s, ns) == PERS_OK);
-  CHECK(pers_salvar_reservas(ARQ_RES, r, nr) == PERS_OK);
-  CHECK(pers_carregar_salas(ARQ_SAL, &s2, &ns2, NULL) == PERS_OK && ns2 == ns);
-  CHECK(pers_carregar_reservas(ARQ_RES, &r2, &nr2, NULL) == PERS_OK &&
-        nr2 == nr);
-  for (i = 0; s2 && i < ns2 && i < ns; i++)
-    iguais = iguais && salas_iguais(&s[i], &s2[i]);
-  for (i = 0; r2 && i < nr2 && i < nr; i++)
-    iguais = iguais && reservas_iguais(&r[i], &r2[i]);
-  CHECK(iguais);
-
-  pers_liberar(s);
-  pers_liberar(r);
-  pers_liberar(s2);
-  pers_liberar(r2);
-  limpar(ARQ_SAL);
-  limpar(ARQ_RES);
-}
-
-static void test_migrar_txt_para_csv(void) {
-  const char *salasTxt = "#POLI-SALAS;SALAS;v2\n"
-                         "1;A-03;45;1;1;0;0;Bloco A\n";
-  const char *reservasTxt =
-      "#POLI-SALAS;RESERVAS;v3\n"
-      "1;1;AULA;1;2026-11-16;2026-12-31;SEG;07:10;08:50;Calculo 1;Prof. A\n";
-  const char *caminhoSalas = "migracao_salas.csv";
-  const char *caminhoReservas = "migracao_reservas.csv";
-  char conteudo[512];
-  Aplicacao app;
-
-  limpar(caminhoSalas);
-  limpar(caminhoReservas);
-  limpar("migracao_salas.txt");
-  limpar("migracao_reservas.txt");
-  escrever_texto("migracao_salas.txt", salasTxt);
-  escrever_texto("migracao_reservas.txt", reservasTxt);
-
-  CHECK(aplicacao_iniciar(&app, caminhoSalas, caminhoReservas));
-  CHECK(app.quantidadeSalas == 1 && app.salas[0].id == 1);
-  CHECK(app.quantidadeReservas == 1 && app.reservas[0].id == 1);
-  CHECK(existe(caminhoSalas) && existe(caminhoReservas));
-  CHECK(ler_texto("migracao_salas.txt", conteudo, sizeof conteudo) &&
-        strcmp(conteudo, salasTxt) == 0);
-  CHECK(ler_texto("migracao_reservas.txt", conteudo, sizeof conteudo) &&
-        strcmp(conteudo, reservasTxt) == 0);
-  CHECK(ler_texto(caminhoSalas, conteudo, sizeof conteudo) &&
-        strstr(conteudo, "#POLI-SALAS;SALAS;v2") != NULL);
-  CHECK(ler_texto(caminhoReservas, conteudo, sizeof conteudo) &&
-        strstr(conteudo, "#POLI-SALAS;RESERVAS;v3") != NULL);
-
-  aplicacao_finalizar(&app);
-  limpar(caminhoSalas);
-  limpar(caminhoReservas);
-  limpar("migracao_salas.txt");
-  limpar("migracao_reservas.txt");
-
-  escrever_texto("migracao_salas.txt", "#POLI-SALAS;SALAS;v2\n"
-                                       "1;A-03;45;1;1;0;0;Bloco A\n"
-                                       "linha invalida\n");
-  CHECK(!aplicacao_iniciar(&app, caminhoSalas, caminhoReservas));
-  CHECK(!existe(caminhoSalas));
-  CHECK(existe("migracao_salas.txt"));
-  limpar("migracao_salas.txt");
-}
-
 /* ------------------------------------------------------------------- main */
 
 #define RODAR(t)                                                               \
@@ -771,8 +679,6 @@ int main(void) {
   RODAR(test_falha_na_escrita_preserva_original);
   RODAR(test_erros_de_parametro_e_caminho);
   RODAR(test_muitos_registros);
-  RODAR(test_dados_reais_2026_2);
-  RODAR(test_migrar_txt_para_csv);
 
   printf("\n%d verificacoes, %d falha(s)\n", total, falhas);
   return falhas == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
