@@ -357,6 +357,27 @@ int dados_indice_reserva(int id) {
   return -1;
 }
 
+/* Exclui uma reserva (inclusive a série inteira, se for recorrente) e
+ * recarrega os dados da interface. Retorna 0 em sucesso, -1 em erro. */
+int dados_excluir_reserva(int id, char *msg, size_t tam) {
+  Aplicacao *app = aplicacao_padrao();
+  int i = dados_indice_reserva(id);
+  if (app == NULL || i < 0) {
+    g_strlcpy(msg, "Reserva não encontrada.", tam);
+    return -1;
+  }
+  char atividade[96];
+  g_strlcpy(atividade, g_reservas[i].atividade, sizeof atividade);
+
+  if (!aplicacao_excluir_reserva(app, id)) {
+    g_strlcpy(msg, "Não foi possível excluir a reserva.", tam);
+    return -1;
+  }
+  dados_recarregar();
+  g_snprintf(msg, tam, "Reserva \"%s\" excluída.", atividade);
+  return 0;
+}
+
 int dados_atualizar_reserva(const ReservaVista *r, char *msg, size_t tam) {
   int i = dados_indice_reserva(r->idReserva);
   if (i < 0) {

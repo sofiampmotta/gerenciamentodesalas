@@ -18,14 +18,17 @@ $(TARGET): $(OBJ)
 
 obj/gui/%.o: gui/%.c
 	@mkdir -p obj/gui
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 obj/src/%.o: src/%.c
 	@mkdir -p obj/src
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
 clean:
-	rm -rf obj bin
+	rm -rf obj bin/programa bin/programa.exe
+
+# recompila quando um .h muda (arquivos .d gerados por -MMD)
+-include $(OBJ:.o=.d)
 
 
 # ---------------------------------------------------------------- Testes

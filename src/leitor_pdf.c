@@ -35,6 +35,30 @@ static bool diretorio_aplicacao_windows(char *diretorio, size_t capacidade) {
                              (int)capacidade, NULL, NULL) > 0;
 }
 
+/* Verdadeiro se existe pdftotext/pdftotext.exe ao lado do executavel (pacote
+ * distribuido). Se nao existir, usa o pdftotext do PATH (ambiente de
+ * desenvolvimento com o poppler instalado). */
+static bool pdftotext_embutido_existe(void) {
+  wchar_t caminho[32768];
+  DWORD n = GetModuleFileNameW(NULL, caminho, sizeof caminho / sizeof caminho[0]);
+  if (n == 0 || n >= sizeof caminho / sizeof caminho[0])
+    return false;
+  wchar_t *sep = wcsrchr(caminho, L'\\');
+  wchar_t *barra = wcsrchr(caminho, L'/');
+  if (!sep || (barra && barra > sep))
+    sep = barra;
+  if (!sep)
+    return false;
+  *sep = L'\0';
+  const wchar_t *resto = L"\\pdftotext\\pdftotext.exe";
+  if (wcslen(caminho) + wcslen(resto) + 1 >=
+      sizeof caminho / sizeof caminho[0])
+    return false;
+  wcscat(caminho, resto);
+  DWORD atr = GetFileAttributesW(caminho);
+  return atr != INVALID_FILE_ATTRIBUTES && !(atr & FILE_ATTRIBUTE_DIRECTORY);
+}
+
 /* No Windows o caminho vem do GTK em UTF-8, mas o popen comum nao entende
  * acentos (ex.: "TURMA - HORÁRIO 2026.2.pdf"). Por isso o comando e
  * convertido para UTF-16 e aberto com _wpopen. */
@@ -278,16 +302,23 @@ static FILE *open_document(const char *path, bool *is_pipe) {
 
   *is_pipe = true;
 #ifdef _WIN32
-  char diretorio[MAX_LINE];
-  if (!diretorio_aplicacao_windows(diretorio, sizeof diretorio))
-    return NULL;
-
   char cmd[MAX_LINE * 2 + 128];
-  int tamanho = snprintf(
-      cmd, sizeof cmd,
-      "\"\"%s\\pdftotext\\pdftotext.exe\" -raw \"%s\" -\"", diretorio, escaped);
-  if (tamanho < 0 || (size_t)tamanho >= sizeof cmd)
-    return NULL;
+  if (pdftotext_embutido_existe()) {
+    char diretorio[MAX_LINE];
+    if (!diretorio_aplicacao_windows(diretorio, sizeof diretorio))
+      return NULL;
+    int tamanho = snprintf(
+        cmd, sizeof cmd,
+        "\"\"%s\\pdftotext\\pdftotext.exe\" -raw \"%s\" -\"", diretorio,
+        escaped);
+    if (tamanho < 0 || (size_t)tamanho >= sizeof cmd)
+      return NULL;
+  } else {
+    /* sem o pacote: tenta o pdftotext instalado no sistema (PATH) */
+    int tamanho = snprintf(cmd, sizeof cmd, "pdftotext -raw \"%s\" -", escaped);
+    if (tamanho < 0 || (size_t)tamanho >= sizeof cmd)
+      return NULL;
+  }
 #else
   char cmd[MAX_LINE + 64];
   snprintf(cmd, sizeof(cmd), "pdftotext -raw \"%s\" -", escaped);
