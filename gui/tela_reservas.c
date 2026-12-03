@@ -20,6 +20,7 @@ static const char *DIAS_SEMANA[] = {
     "Sexta-feira",   "Sábado",      "Domingo"};
 
 static void ao_editar(GtkButton *b, gpointer dados);
+static void ao_excluir(GtkButton *b, gpointer dados);
 
 static void estilo_reservas(void) {
   static gboolean carregado = FALSE;
@@ -308,6 +309,11 @@ GtkWidget *tela_reservas_criar(Estado *e) {
   gtk_widget_set_valign(b_ed, GTK_ALIGN_START);
   g_signal_connect(b_ed, "clicked", G_CALLBACK(ao_editar), t);
 
+  GtkWidget *b_exc = gtk_button_new_with_label("Excluir reserva");
+  gtk_widget_add_css_class(b_exc, "secundario");
+  gtk_widget_set_valign(b_exc, GTK_ALIGN_START);
+  g_signal_connect(b_exc, "clicked", G_CALLBACK(ao_excluir), t);
+
   GtkWidget *b = gtk_button_new_with_label("Nova reserva");
   gtk_widget_add_css_class(b, "primario");
   gtk_widget_set_valign(b, GTK_ALIGN_START);
@@ -316,6 +322,7 @@ GtkWidget *tela_reservas_criar(Estado *e) {
   gtk_box_append(GTK_BOX(topo), textos);
   gtk_box_append(GTK_BOX(topo), b_buscar);
   gtk_box_append(GTK_BOX(topo), b_ed);
+  gtk_box_append(GTK_BOX(topo), b_exc);
   gtk_box_append(GTK_BOX(topo), b);
   gtk_box_append(GTK_BOX(pagina), topo);
 
@@ -366,4 +373,92 @@ static void ao_editar(GtkButton *b, gpointer dados) {
   nova_reserva_editar(
       GPOINTER_TO_INT(g_object_get_data(G_OBJECT(linha), "id")));
   interface_ir_para(t->e, "nova");
+}
+
+typedef struct {
+  TelaReservas *t;
+  int id;
+} PedidoExcluir;
+
+static void executar_exclusao(TelaReservas *t, int id) {
+  char msg[160];
+  int r = dados_excluir_reserva(id, msg, sizeof msg);
+  acao_log("excluir_reserva id:%d resultado:%s", id, r == 0 ? "ok" : "erro");
+  recarregar(t);
+  interface_mensagem(t->e, msg, r != 0);
+}
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+static void ao_resposta_exclusao(GObject *source, GAsyncResult *res,
+                                 gpointer dados) {
+  PedidoExcluir *p = (PedidoExcluir *)dados;
+  GError *err = NULL;
+  int escolha =
+      gtk_alert_dialog_choose_finish(GTK_ALERT_DIALOG(source), res, &err);
+  if (err)
+    g_error_free(err);
+  else if (escolha == 1)
+    executar_exclusao(p->t, p->id);
+  g_free(p);
+}
+#else
+static void ao_resposta_dialog_exclusao(GtkDialog *dialog, int resposta,
+                                        gpointer dados) {
+  PedidoExcluir *p = (PedidoExcluir *)dados;
+  gtk_window_destroy(GTK_WINDOW(dialog));
+  if (resposta == GTK_RESPONSE_ACCEPT)
+    executar_exclusao(p->t, p->id);
+  g_free(p);
+}
+#endif
+
+static void ao_excluir(GtkButton *b, gpointer dados) {
+  (void)b;
+  TelaReservas *t = (TelaReservas *)dados;
+  GtkListBoxRow *linha = gtk_list_box_get_selected_row(GTK_LIST_BOX(t->lista));
+  if (!linha) {
+    interface_mensagem(t->e, "Selecione uma reserva na lista para excluir.",
+                       TRUE);
+    return;
+  }
+  int id = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(linha), "id"));
+  int i = dados_indice_reserva(id);
+  if (i < 0)
+    return;
+
+  char titulo[160];
+  g_snprintf(titulo, sizeof titulo, "Excluir a reserva \"%s\"?",
+             g_reservas[i].atividade);
+  const char *detalhe =
+      g_reservas[i].isRecorrente
+          ? "Esta é uma reserva semanal: a série inteira será excluída. "
+            "Esta ação não pode ser desfeita."
+          : "Esta ação não pode ser desfeita.";
+
+  PedidoExcluir *p = g_new0(PedidoExcluir, 1);
+  p->t = t;
+  p->id = id;
+  GtkWindow *janela = (t->e && t->e->janela) ? GTK_WINDOW(t->e->janela) : NULL;
+
+#if GTK_CHECK_VERSION(4, 10, 0)
+  const char *botoes[] = {"Cancelar", "Excluir", NULL};
+  GtkAlertDialog *alerta = gtk_alert_dialog_new("%s", titulo);
+  gtk_alert_dialog_set_detail(alerta, detalhe);
+  gtk_alert_dialog_set_buttons(alerta, botoes);
+  gtk_alert_dialog_set_cancel_button(alerta, 0);
+  gtk_alert_dialog_set_default_button(alerta, 0);
+  gtk_alert_dialog_choose(alerta, janela, NULL, ao_resposta_exclusao, p);
+  g_object_unref(alerta);
+#else
+  GtkWidget *dialog = gtk_message_dialog_new(
+      janela, GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+      GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE, "%s", titulo);
+  gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s",
+                                           detalhe);
+  gtk_dialog_add_button(GTK_DIALOG(dialog), "Cancelar", GTK_RESPONSE_CANCEL);
+  gtk_dialog_add_button(GTK_DIALOG(dialog), "Excluir", GTK_RESPONSE_ACCEPT);
+  g_signal_connect(dialog, "response", G_CALLBACK(ao_resposta_dialog_exclusao),
+                   p);
+  gtk_widget_show(dialog);
+#endif
 }
